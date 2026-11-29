@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.env
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+*.zip
+*.bak
+data/*.log
+.streamlit/secrets.toml
