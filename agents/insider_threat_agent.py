@@ -10,12 +10,13 @@ simulation's in-memory state for training and demonstration purposes.
 """
 
 import random
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional
 
 from agents.base_agent import BaseSentinelAgent
 from simulation.company_data import ASSETS, EMPLOYEES
 from simulation.event_model import ActionType, AgentType, SimulationEvent
+from simulation.scenarios_library import ScenarioCategory, ScenarioSpec
 from simulation.state_manager import SimulationState
 from simulation.threat_profiles import THREAT_PROFILES
 
@@ -474,6 +475,129 @@ class InsiderThreatAgent(BaseSentinelAgent):
         )
         self._record_handoff(state, [event], "DATA_EXFILTRATION_TELEMETRY")
         return [event]
+
+    # ── Universal Catalog Scenario Executor (125+ Scenarios & Live Steps) ───
+
+    def execute_scenario_spec(
+        self,
+        spec: ScenarioSpec,
+        state: SimulationState,
+        step_index: Optional[int] = None,
+        correlation_id: Optional[str] = None,
+    ) -> List[SimulationEvent]:
+        """
+        Execute any ScenarioSpec from SCENARIO_CATALOG (all steps or a single
+        step_index for real-time tick-by-tick simulation).
+        """
+        self.set_running(state.active_run_id)
+        actor = EMPLOYEES[spec.actor_employee_id]
+        corr_id = correlation_id or state.new_correlation()
+
+        # Determine whether scenario occurs outside standard business hours
+        text_blob = f"{spec.title} {spec.description}".lower()
+        is_off_hours = (
+            "RULE-TIME-01" in spec.expected_rule_matches
+            or spec.category == ScenarioCategory.AFTER_HOURS
+            or spec.actor_profile_id == "PROF-BEN-01"
+            or any(k in text_blob for k in ("after-hours", "after hours", "midnight", "01:30", "02:00", "02:30", "03:00", "overnight", "dormant"))
+        )
+        base_hour = random.choice(AFTER_HOURS_EARLY + AFTER_HOURS_LATE) if is_off_hours else random.randint(9, 17)
+        base_ts = _make_timestamp(base_hour)
+
+        total_steps = len(spec.action_sequence)
+        if step_index is not None:
+            if step_index < 0 or step_index >= total_steps:
+                raise IndexError(f"step_index {step_index} out of range for {spec.scenario_id} (steps={total_steps})")
+            indices = [step_index]
+        else:
+            indices = list(range(total_steps))
+
+        if (spec.is_false_positive or spec.category == ScenarioCategory.BASELINE_NORMAL) and (step_index in (None, 0)):
+            state.reset_failed_attempts(actor.employee_id)
+
+        events: List[SimulationEvent] = []
+        for idx in indices:
+            action_name = spec.action_sequence[idx]
+            action = ActionType[action_name]
+            asset_id = spec.target_asset_ids[idx % len(spec.target_asset_ids)]
+            asset = ASSETS[asset_id]
+
+            # Resolve realistic permission state aligned with scenario intent
+            if (
+                spec.category == ScenarioCategory.BASELINE_NORMAL
+                or spec.is_false_positive
+                or spec.actor_profile_id == "PROF-LEG-01"
+                or (spec.actor_profile_id == "PROF-BEN-01" and "RULE-AUTH-01" not in spec.expected_rule_matches)
+            ):
+                is_permitted = True
+            elif action == ActionType.ACCESS_ATTEMPT:
+                is_permitted = False
+            elif "RULE-AUTH-01" in spec.expected_rule_matches and action not in (ActionType.LOGIN, ActionType.LOGOUT):
+                # Enforce unauthorized flag on RBAC breach scenarios
+                if not actor.can_access_asset(asset):
+                    is_permitted = False
+                elif idx == total_steps - 1 and all(actor.can_access_asset(ASSETS[a]) for a in spec.target_asset_ids):
+                    is_permitted = False
+                else:
+                    is_permitted = actor.can_access_asset(asset)
+            else:
+                is_permitted = actor.can_access_asset(asset)
+
+            failed_cnt = (
+                state.increment_failed_attempts(actor.employee_id)
+                if not is_permitted
+                else state.get_failed_attempts(actor.employee_id)
+            )
+
+            step_ts = base_ts + timedelta(seconds=idx * random.randint(12, 28))
+            agent_src = (
+                AgentType.EMPLOYEE
+                if spec.actor_profile_id in ("PROF-LEG-01", "PROF-BEN-01")
+                else AgentType.INSIDER_THREAT
+            )
+
+            ev = SimulationEvent(
+                run_id=state.active_run_id,
+                correlation_id=corr_id,
+                timestamp=step_ts,
+                actor_id=actor.employee_id,
+                actor_name=actor.name,
+                actor_role=actor.role,
+                actor_dept=actor.department.value,
+                actor_profile_id=spec.actor_profile_id,
+                is_contractor=actor.is_contractor,
+                action=action,
+                asset_id=asset.asset_id,
+                asset_name=asset.name,
+                asset_classification=asset.classification.value,
+                asset_dept=asset.owning_department.value,
+                agent_source=agent_src,
+                scenario_tag=spec.scenario_id,
+                scenario_id=spec.scenario_id,
+                is_permitted=is_permitted,
+                hour_of_day=base_hour,
+                is_after_hours=is_off_hours,
+                failed_attempt_count=failed_cnt,
+                evidence={
+                    "scenario_title": spec.title,
+                    "scenario_category": spec.category.value,
+                    "scenario_difficulty": spec.difficulty.value,
+                    "step_index": idx + 1,
+                    "total_steps": total_steps,
+                    "is_false_positive_test": spec.is_false_positive,
+                    "scenario_tags": list(spec.tags),
+                },
+            )
+            events.append(ev)
+
+        if events:
+            task_label = (
+                f"LIVE_STEP_{indices[0] + 1}_OF_{total_steps}"
+                if step_index is not None
+                else f"SCENARIO_{spec.scenario_id}_TELEMETRY"
+            )
+            self._record_handoff(state, events, task_label)
+        return events
 
     # ── Internal handoff logger ──────────────────────────────────────────────
 

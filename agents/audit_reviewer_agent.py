@@ -10,6 +10,7 @@ from typing import List, Optional
 
 from agents.base_agent import AgentStatus, BaseSentinelAgent
 from simulation.event_model import AgentType, Incident, RiskLevel, SimulationEvent
+from simulation.scenarios_library import SCENARIO_CATALOG
 from simulation.state_manager import SimulationState
 
 
@@ -56,6 +57,9 @@ class AuditReviewerAgent(BaseSentinelAgent):
         notes = []
 
         if triggering_event:
+            spec = SCENARIO_CATALOG.get(triggering_event.scenario_id)
+            is_fp_scenario = spec is not None and spec.is_false_positive
+
             # Check 1: Evidence consistency
             if triggering_event.matched_rule_ids:
                 evidence_verified = True
@@ -63,8 +67,12 @@ class AuditReviewerAgent(BaseSentinelAgent):
             else:
                 notes.append("Warning: Triggering event has empty rule ID list.")
 
-            # Check 2: False-positive risk on benign profile
-            if triggering_event.actor_profile_id == "PROF-BEN-01" or triggering_event.scenario_tag in ("after_hours_access", "benign_exception"):
+            # Check 2: False-positive risk on benign profile or FP benchmark scenario
+            if (
+                triggering_event.actor_profile_id == "PROF-BEN-01"
+                or triggering_event.scenario_tag in ("after_hours_access", "benign_exception")
+                or is_fp_scenario
+            ):
                 if incident.severity == RiskLevel.CRITICAL:
                     verdict = "POTENTIAL_FALSE_POSITIVE"
                     notes.append("Flagged: Critical containment assigned to permitted after-hours exception. Review recommended.")
@@ -81,6 +89,12 @@ class AuditReviewerAgent(BaseSentinelAgent):
             elif triggering_event.actor_profile_id in ("PROF-MAL-01", "PROF-EXT-01", "PROF-ESP-01"):
                 verdict = "CONFIRMED_THREAT_CONTAINED"
                 notes.append(f"Validated: Proportional automated containment enforced for profile '{triggering_event.actor_profile_id}'.")
+
+            notes.append(
+                f"Algo Audit: P(Threat)={triggering_event.bayesian_posterior * 100:.1f}%, "
+                f"Z={triggering_event.z_score:.2f}, KL={triggering_event.kl_divergence:.2f}, "
+                f"Stage={triggering_event.kill_chain_stage}."
+            )
         else:
             notes.append("Triggering event telemetry record not found in session memory.")
 

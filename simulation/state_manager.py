@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Dict, List, Optional
 import uuid
 
+from simulation.algorithms import SentinelAnalyticsEngine
 from simulation.audit_engine import SimulationMetrics, compute_simulation_metrics
 from simulation.event_model import (
     AgentHandoffRecord,
@@ -25,6 +26,8 @@ class SimulationState:
     events: List[SimulationEvent] = field(default_factory=list)
     incidents: List[Incident] = field(default_factory=list)
     handoffs: List[AgentHandoffRecord] = field(default_factory=list)
+    cef_logs: List[str] = field(default_factory=list)
+    analytics_engine: SentinelAnalyticsEngine = field(default_factory=SentinelAnalyticsEngine)
     
     # State counters
     failed_attempts: Dict[str, int] = field(default_factory=dict)
@@ -75,6 +78,11 @@ class SimulationState:
         if not handoff.correlation_id:
             handoff.correlation_id = self.current_correlation_id
         self.handoffs.append(handoff)
+
+    def add_cef_log(self, log_line: str, max_logs: int = 300) -> None:
+        self.cef_logs.append(log_line)
+        if len(self.cef_logs) > max_logs:
+            del self.cef_logs[:-max_logs]
 
     def increment_failed_attempts(self, actor_id: str) -> int:
         self.failed_attempts[actor_id] = self.failed_attempts.get(actor_id, 0) + 1
@@ -127,6 +135,8 @@ class SimulationState:
         self.events.clear()
         self.incidents.clear()
         self.handoffs.clear()
+        self.cef_logs.clear()
+        self.analytics_engine.reset()
         self.failed_attempts.clear()
         self.actor_event_counts.clear()
         self.started_at = datetime.now()

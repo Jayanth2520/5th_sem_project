@@ -14,7 +14,8 @@ from typing import Dict, List, Optional
 
 from agents.base_agent import AgentStatus, BaseSentinelAgent
 from simulation.company_data import EMPLOYEES
-from simulation.event_model import AgentType, Decision, Incident, RiskLevel, SimulationEvent
+from simulation.event_model import ActionType, AgentType, Decision, Incident, RiskLevel, SimulationEvent
+from simulation.scenarios_library import SCENARIO_CATALOG, ScenarioCategory
 from simulation.state_manager import SimulationState
 
 
@@ -129,10 +130,8 @@ class IncidentResponseAgent(BaseSentinelAgent):
         if event.risk_level not in (RiskLevel.HIGH, RiskLevel.CRITICAL):
             return None
 
-        # Build response actions from playbook
-        actions = RESPONSE_PLAYBOOKS.get(
-            event.scenario_tag, RESPONSE_PLAYBOOKS["normal"]
-        ).copy()
+        # Build response actions from playbook (legacy tag, then category/action mapping)
+        actions = self._select_playbook(event)
 
         # Capture Before State Snapshot
         employee = EMPLOYEES.get(event.actor_id)
@@ -141,14 +140,22 @@ class IncidentResponseAgent(BaseSentinelAgent):
             "actor_name": event.actor_name,
             "is_restricted": employee.is_restricted if employee else False,
             "failed_attempts": state.get_failed_attempts(event.actor_id),
-            "department": employee.department if employee else "Unknown",
+            "department": employee.department.value if employee else "Unknown",
         }
 
         # Containment execution (in simulation memory only)
         after_restricted = employee.is_restricted if employee else False
         containment_status = "CONTAINED_SIMULATED"
 
-        if auto_restrict and event.risk_level == RiskLevel.CRITICAL:
+        spec = SCENARIO_CATALOG.get(event.scenario_id)
+        is_fp_context = (
+            (event.scenario_tag in ("benign_exception", "after_hours_access") and event.actor_profile_id == "PROF-BEN-01")
+            or (spec is not None and spec.is_false_positive)
+        )
+
+        if is_fp_context:
+            containment_status = "EXCEPTION_LOGGED"
+        elif auto_restrict and event.risk_level == RiskLevel.CRITICAL:
             if employee and not employee.is_restricted:
                 employee.is_restricted = True
                 after_restricted = True
@@ -156,8 +163,6 @@ class IncidentResponseAgent(BaseSentinelAgent):
                     f"[SIM] Actor account '{event.actor_name}' marked as RESTRICTED "
                     f"within the simulation environment."
                 )
-        elif event.scenario_tag in ("benign_exception", "after_hours_access") and event.actor_profile_id == "PROF-BEN-01":
-            containment_status = "EXCEPTION_LOGGED"
         else:
             containment_status = "MONITORED_SIMULATED"
 
@@ -166,8 +171,10 @@ class IncidentResponseAgent(BaseSentinelAgent):
             "actor_name": event.actor_name,
             "is_restricted": after_restricted,
             "containment_status": containment_status,
-            "session_terminated": True if event.risk_level == RiskLevel.CRITICAL else False,
-            "access_token_revoked": True if "contractor" in event.scenario_tag else False,
+            "session_terminated": True if (event.risk_level == RiskLevel.CRITICAL and not is_fp_context) else False,
+            "access_token_revoked": True if (event.is_contractor or "contractor" in event.scenario_tag.lower()) else False,
+            "bayesian_posterior": event.bayesian_posterior,
+            "kill_chain_stage": event.kill_chain_stage,
         }
 
         incident = Incident(
@@ -195,12 +202,109 @@ class IncidentResponseAgent(BaseSentinelAgent):
 
         return incident
 
+    @staticmethod
+    def _select_playbook(event: SimulationEvent) -> List[str]:
+        """Select tailored response playbook by legacy tag, scenario category, or action."""
+        if event.scenario_tag in RESPONSE_PLAYBOOKS:
+            return RESPONSE_PLAYBOOKS[event.scenario_tag].copy()
+
+        spec = SCENARIO_CATALOG.get(event.scenario_id)
+        if spec and spec.is_false_positive:
+            return RESPONSE_PLAYBOOKS["benign_exception"].copy()
+
+        if "RULE-CORR-01" in event.matched_rule_ids or (
+            spec and spec.category == ScenarioCategory.MULTI_STEP
+        ):
+            return RESPONSE_PLAYBOOKS["multi_stage_chain"].copy()
+        if event.action == ActionType.TRANSFER:
+            return RESPONSE_PLAYBOOKS["data_exfiltration"].copy()
+        if event.action == ActionType.BULK_COPY:
+            return RESPONSE_PLAYBOOKS["bulk_copy"].copy()
+        if event.action == ActionType.STAGING:
+            return RESPONSE_PLAYBOOKS["negligent_policy_spill"].copy()
+        if event.is_contractor:
+            return RESPONSE_PLAYBOOKS["contractor_escalation"].copy()
+        if event.failed_attempt_count >= 3:
+            return RESPONSE_PLAYBOOKS["repeated_failed_access"].copy()
+        if event.action == ActionType.DELETE:
+            return [
+                "[SIM] Destructive write/purge intercepted before commit.",
+                "[SIM] Immutable backup snapshot verified for target repository.",
+                "[SIM] Actor endpoint isolated pending forensic inspection.",
+            ]
+        if not event.is_permitted:
+            return RESPONSE_PLAYBOOKS["unauthorized_access"].copy()
+        if event.is_after_hours:
+            return RESPONSE_PLAYBOOKS["after_hours_access"].copy()
+        return RESPONSE_PLAYBOOKS["normal"].copy()
+
     def close_incident(self, incident_id: str, state: SimulationState) -> bool:
         """Mark an incident as Resolved."""
         for incident in state.incidents:
             if incident.incident_id == incident_id:
                 incident.status = "Resolved"
                 return True
+        return False
+
+    def triage_incident(
+        self,
+        incident_id: str,
+        triage_action: str,
+        state: SimulationState,
+        operator_note: str = "",
+    ) -> bool:
+        """
+        Execute an interactive SOC operator triage decision on an incident ticket:
+        - 'investigate': transitions status to Investigating
+        - 'contain': enforces simulated actor restriction
+        - 'dismiss_fp': lifts simulated restriction & closes as benign FP
+        - 'resolve': marks ticket Resolved
+        """
+        for inc in state.incidents:
+            if inc.incident_id != incident_id:
+                continue
+            emp = EMPLOYEES.get(inc.actor_id)
+            if triage_action == "investigate":
+                inc.status = "Investigating"
+                inc.response_actions.append("[OPERATOR] Ticket claimed for Tier-2 SOC investigation.")
+            elif triage_action == "contain":
+                if emp:
+                    emp.is_restricted = True
+                inc.containment_status = "CONTAINED_SIMULATED"
+                inc.after_state["is_restricted"] = True
+                inc.after_state["containment_status"] = "CONTAINED_SIMULATED"
+                inc.response_actions.append(f"[OPERATOR] Manual containment enforced on {inc.actor_name}.")
+            elif triage_action == "dismiss_fp":
+                if emp:
+                    emp.is_restricted = False
+                inc.containment_status = "DISMISSED_BENIGN"
+                inc.status = "Resolved"
+                inc.audit_verdict = "OPERATOR_FALSE_POSITIVE_DISMISSED"
+                inc.after_state["is_restricted"] = False
+                inc.after_state["containment_status"] = "DISMISSED_BENIGN"
+                inc.response_actions.append("[OPERATOR] Dismissed as verified false positive; restriction lifted.")
+            elif triage_action == "resolve":
+                inc.status = "Resolved"
+                inc.response_actions.append("[OPERATOR] Incident resolved and archived.")
+            else:
+                return False
+
+            if operator_note:
+                inc.reviewer_notes = (
+                    f"{inc.reviewer_notes} | Operator: {operator_note}"
+                    if inc.reviewer_notes
+                    else f"Operator: {operator_note}"
+                )
+            handoff = self.create_handoff(
+                to_agent="Audit / Reviewer Agent",
+                task_type=f"OPERATOR_TRIAGE_{triage_action.upper()}",
+                correlation_id=inc.correlation_id,
+                summary=f"SOC operator applied '{triage_action}' to {inc.incident_id}.",
+                payload_count=1,
+                evidence_keys=["incident_id", "containment_status", "status"],
+            )
+            state.add_handoff(handoff)
+            return True
         return False
 
     def respond_batch(

@@ -15,6 +15,7 @@ from agents.insider_threat_agent import InsiderThreatAgent
 from agents.security_analyst_agent import SecurityAnalystAgent
 from simulation.company_data import reset_company_state
 from simulation.event_model import Incident, SimulationEvent
+from simulation.scenarios_library import SCENARIO_CATALOG, get_scenario
 from simulation.state_manager import SimulationState
 
 
@@ -155,11 +156,53 @@ class SentinelOrchestrator:
         }
 
         fn = dispatch.get(scenario)
-        if not fn:
-            self.orch_agent.set_failed(f"Unknown scenario identifier: {scenario!r}")
-            raise ValueError(f"Unknown scenario identifier: {scenario!r}")
+        if fn:
+            return fn(state, **kwargs)
 
-        return fn(state, **kwargs)
+        spec = get_scenario(scenario)
+        if spec:
+            step_index = kwargs.get("step_index")
+            corr_id = kwargs.get("correlation_id")
+            events = self.threat_agent.execute_scenario_spec(
+                spec,
+                state,
+                step_index=step_index,
+                correlation_id=corr_id,
+            )
+            state.last_scenario_name = f"{spec.scenario_id}: {spec.title}"
+            return self._process(events, state)
+
+        self.orch_agent.set_failed(f"Unknown scenario identifier: {scenario!r}")
+        raise ValueError(f"Unknown scenario identifier: {scenario!r}")
+
+    def run_scenario_step(
+        self,
+        scenario_id: str,
+        step_index: int,
+        state: SimulationState,
+        correlation_id: Optional[str] = None,
+    ) -> Tuple[List[SimulationEvent], List[Incident]]:
+        """Execute a single step of any catalog scenario for real-time tick streaming."""
+        return self.run_scenario(
+            scenario_id,
+            state,
+            step_index=step_index,
+            correlation_id=correlation_id,
+        )
+
+    def run_campaign(
+        self,
+        scenario_ids: List[str],
+        state: SimulationState,
+    ) -> Tuple[List[SimulationEvent], List[Incident]]:
+        """Execute a sequence of catalog scenario IDs end-to-end."""
+        all_events: List[SimulationEvent] = []
+        all_incidents: List[Incident] = []
+        for sid in scenario_ids:
+            evs, incs = self.run_scenario(sid, state)
+            all_events.extend(evs)
+            all_incidents.extend(incs)
+        return all_events, all_incidents
 
     # ── Individual Scenario Implementations ──────────────────────────────────
 

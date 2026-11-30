@@ -381,8 +381,8 @@ def calculate_risk(
     event.mitre_tactics = tactics
     event.mitre_techniques = techniques
 
-    # Populate structured evidence dictionary
-    event.evidence = {
+    # Populate structured evidence dictionary (preserving upstream scenario context)
+    event.evidence.update({
         "score": score,
         "is_permitted": event.is_permitted,
         "matched_rules_count": len(matched_rules),
@@ -390,7 +390,7 @@ def calculate_risk(
         "failed_attempts": event.failed_attempt_count,
         "is_after_hours": event.is_after_hours,
         "is_contractor": event.is_contractor,
-    }
+    })
 
     return event
 

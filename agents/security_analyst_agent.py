@@ -12,8 +12,9 @@ simulation/scoring_engine.py and can be inspected and edited by the user.
 from typing import Dict, List, Optional
 from agents.base_agent import AgentStatus, BaseSentinelAgent
 from simulation.event_model import AgentType, Decision, RiskLevel, SimulationEvent
-from simulation.scoring_engine import calculate_risk
+from simulation.scoring_engine import THRESHOLD_CRITICAL, THRESHOLD_HIGH, calculate_risk
 from simulation.state_manager import SimulationState
+from simulation.telemetry_enrichment import enrich_event_telemetry, format_cef_line
 
 
 class SecurityAnalystAgent(BaseSentinelAgent):
@@ -58,6 +59,9 @@ class SecurityAnalystAgent(BaseSentinelAgent):
             state.get_failed_attempts(event.actor_id),
         )
 
+        # Enrich network/endpoint telemetry before scoring
+        enrich_event_telemetry(event)
+
         # Run rule-based scoring (see simulation/scoring_engine.py)
         event = calculate_risk(event)
 
@@ -95,25 +99,38 @@ class SecurityAnalystAgent(BaseSentinelAgent):
             ev = self.analyse(event, state)
             analysed.append(ev)
 
-        # Step 2: Multi-event sequence correlation check
+        # Step 2: Multi-event sequence correlation check (supports both batch and live step streaming)
         actor_events: Dict[str, List[SimulationEvent]] = {}
         for ev in analysed:
             actor_events.setdefault(ev.actor_id, []).append(ev)
 
         for actor_id, ev_list in actor_events.items():
-            if len(ev_list) >= 2:
-                # Check for combination of scan/search + staging/bulk + exfil/export
+            prior_correlated = [
+                prev for prev in state.events[-25:]
+                if prev.actor_id == actor_id and prev.correlation_id == ev_list[0].correlation_id
+            ]
+            combined_chain = prior_correlated + ev_list
+            if len(combined_chain) >= 2:
+                # Check for combination of recon + staging/bulk + exfil/impact
                 has_recon = any(
-                    "RULE-RECON-01" in ev.matched_rule_ids or "scan" in ev.action.value.lower() or "list" in ev.action.value.lower()
-                    for ev in ev_list
+                    "RULE-RECON-01" in ev.matched_rule_ids
+                    or "scan" in ev.action.value.lower()
+                    or "list" in ev.action.value.lower()
+                    for ev in combined_chain
                 )
                 has_bulk = any(
-                    "RULE-VOL-01" in ev.matched_rule_ids or "bulk" in ev.action.value.lower()
-                    for ev in ev_list
+                    "RULE-VOL-01" in ev.matched_rule_ids
+                    or "bulk" in ev.action.value.lower()
+                    or "staging" in ev.action.value.lower()
+                    for ev in combined_chain
                 )
                 has_exfil = any(
-                    "RULE-EXFIL-01" in ev.matched_rule_ids or "upload" in ev.action.value.lower() or "export" in ev.action.value.lower()
-                    for ev in ev_list
+                    "RULE-EXFIL-01" in ev.matched_rule_ids
+                    or "transfer" in ev.action.value.lower()
+                    or "upload" in ev.action.value.lower()
+                    or "export" in ev.action.value.lower()
+                    or ("RULE-DESTR-01" in ev.matched_rule_ids and not ev.is_permitted)
+                    for ev in combined_chain
                 )
 
                 if (has_recon and has_bulk) or (has_bulk and has_exfil) or (has_recon and has_exfil):
@@ -122,25 +139,27 @@ class SecurityAnalystAgent(BaseSentinelAgent):
                     if "RULE-CORR-01" not in final_ev.matched_rule_ids:
                         final_ev.matched_rule_ids.append("RULE-CORR-01")
                         final_ev.risk_score = min(100, final_ev.risk_score + 15)
-                        if final_ev.risk_score >= 70:
+                        if final_ev.risk_score >= THRESHOLD_CRITICAL:
                             final_ev.risk_level = RiskLevel.CRITICAL
                             final_ev.decision = Decision.BLOCKED
-                        elif final_ev.risk_score >= 40:
+                        elif final_ev.risk_score >= THRESHOLD_HIGH:
                             final_ev.risk_level = RiskLevel.HIGH
                             final_ev.decision = Decision.BLOCKED
 
                         final_ev.reasons.append(
                             "Multi-Stage Killchain Correlated: Sequence of reconnaissance, staging, and transfer detected across correlation chain."
                         )
-                        final_ev.evidence["correlation_chain"] = f"Correlated {len(ev_list)} events for actor {actor_id}"
+                        final_ev.evidence["correlation_chain"] = f"Correlated {len(combined_chain)} events for actor {actor_id}"
                         if "Execution / Exfiltration" not in final_ev.mitre_tactics:
                             final_ev.mitre_tactics.append("Execution / Exfiltration")
                         if "T1078, T1530, T1048" not in final_ev.mitre_techniques:
                             final_ev.mitre_techniques.append("T1078, T1530, T1048")
 
-        # Step 3: Add to state and count escalations
+        # Step 3: Complex 5-Algorithm UEBA, Entropy, Bayesian & Graph Evaluation + State Storage
         for ev in analysed:
+            state.analytics_engine.evaluate_event(ev)
             state.add_event(ev)
+            state.add_cef_log(format_cef_line(ev))
             if self.should_escalate(ev):
                 high_risk_count += 1
 

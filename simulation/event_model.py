@@ -138,6 +138,25 @@ class SimulationEvent:
     mitre_tactics: List[str] = field(default_factory=list)
     mitre_techniques: List[str] = field(default_factory=list)
 
+    # Realistic Network & Endpoint Telemetry
+    source_ip: str = ""
+    host_id: str = ""
+    protocol: str = ""
+    session_id: str = ""
+    geo_zone: str = ""
+    bytes_transferred_kb: float = 0.0
+    auth_status: str = ""
+
+    # Complex Algorithmic Analytics Telemetry
+    z_score: float = 0.0
+    ewma_risk: float = 0.0
+    shannon_entropy: float = 0.0
+    kl_divergence: float = 0.0
+    bayesian_posterior: float = 0.0
+    kill_chain_stage: str = "S0:Baseline"
+    blast_radius_score: float = 0.0
+    composite_anomaly_index: float = 0.0
+
     @property
     def resource_id(self) -> str:
         """Alias for asset_id to support standardized schema."""
@@ -180,6 +199,14 @@ class SimulationEvent:
             "Permitted": "Yes" if self.is_permitted else "No",
             "After Hours": "Yes" if self.is_after_hours else "No",
             "Scenario": self.scenario_tag,
+            "Source IP": self.source_ip,
+            "Host ID": self.host_id,
+            "Protocol": self.protocol,
+            "Payload KB": self.bytes_transferred_kb,
+            "Bayesian Threat %": round(self.bayesian_posterior * 100, 1),
+            "UEBA Z-Score": self.z_score,
+            "Kill-Chain Stage": self.kill_chain_stage,
+            "Blast Radius": self.blast_radius_score,
             "MITRE": ", ".join(self.mitre_techniques) if self.mitre_techniques else "None",
             "Matched Rules": "; ".join(self.matched_rule_ids) if self.matched_rule_ids else "None",
             "Reasons": "; ".join(self.reasons),
