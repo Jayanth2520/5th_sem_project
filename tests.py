@@ -550,6 +550,28 @@ ent_reloaded = SimulationState(db=ent_db, auto_load=True)
 check("Reloaded state restores scenario_reports & bulk_assessments", len(ent_reloaded.scenario_reports) == 15 and len(ent_reloaded.bulk_assessments) == 1)
 ent_db.close()
 
+# ════════════════════════════════════════════════════════════
+# 24. Multi-DBMS Support (PostgreSQL / MySQL / SQLite) & Export
+# ════════════════════════════════════════════════════════════
+section("24. Multi-DBMS Backend Routing, DDL & Drivers")
+import importlib.util
+from simulation.database import build_schema_ddl, detect_db_backend, mask_db_url
+
+check("PostgreSQL URL detection", detect_db_backend("postgresql://u:p@host:5432/db") == "postgresql" and detect_db_backend("postgres://u:p@h/d") == "postgresql")
+check("MySQL URL detection", detect_db_backend("mysql://u:p@host:3306/db") == "mysql" and detect_db_backend("mysql+pymysql://u:p@h/d") == "mysql")
+check("SQLite URL detection", detect_db_backend("sqlite:///data/sentinel.db") == "sqlite" and detect_db_backend(None) == "sqlite")
+check("DBMS password masking hides credentials", "secret123" not in mask_db_url("postgresql://admin:secret123@db.example.com:5432/sentinel"))
+check("PostgreSQL & MySQL drivers installed", importlib.util.find_spec("psycopg2") is not None and importlib.util.find_spec("pymysql") is not None)
+
+pg_ddl = "\n".join(build_schema_ddl("postgresql"))
+my_ddl = "\n".join(build_schema_ddl("mysql"))
+check("PostgreSQL DDL uses SERIAL PRIMARY KEY", "SERIAL PRIMARY KEY" in pg_ddl and "DOUBLE PRECISION" in pg_ddl)
+check("MySQL DDL uses AUTO_INCREMENT & VARCHAR(191)", "AUTO_INCREMENT PRIMARY KEY" in my_ddl and "VARCHAR(191)" in my_ddl)
+
+url_db = SentinelDatabase(db_url="sqlite:///:memory:")
+check("URL-initialized SentinelDatabase works & masks info", url_db.backend_info()["label"] == "SQLite" and len(url_db.export_json_bytes()) > 20)
+url_db.close()
+
 # Summary
 section("TEST SUMMARY")
 failed = [(n, d) for ok, n, d in results if not ok]

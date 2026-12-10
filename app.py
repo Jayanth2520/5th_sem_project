@@ -76,16 +76,20 @@ st.set_page_config(
 # ── Database & Session State Initialization ───────────────────────────────────
 
 @st.cache_resource
-def get_database() -> SentinelDatabase:
-    """Return a shared, thread-safe SQLite database handle."""
-    return SentinelDatabase()
+def get_database(db_url: str = "") -> SentinelDatabase:
+    """Return a shared, thread-safe database handle (PostgreSQL, MySQL, or SQLite)."""
+    return SentinelDatabase(db_url=db_url or None)
 
 
-db: SentinelDatabase = get_database()
+if "custom_db_url" not in st.session_state:
+    st.session_state.custom_db_url = ""
+
+db: SentinelDatabase = get_database(st.session_state.custom_db_url)
+db_info = db.backend_info()
 
 if "sim_state" not in st.session_state:
     st.session_state.sim_state = SimulationState(db=db, auto_load=True)
-elif st.session_state.sim_state.db is None:
+elif st.session_state.sim_state.db is not db:
     st.session_state.sim_state.db = db
     st.session_state.sim_state.load_from_db()
 
@@ -357,13 +361,14 @@ with st.sidebar:
 
     with st.expander("State & database", icon=":material/database:", on_change="rerun") as db_exp:
         if db_exp.open:
+            size_note = f" ({db.get_file_size_kb()} KB)" if db.backend == "sqlite" else ""
             st.caption(
-                f"`data/sentinel.db` ({db.get_file_size_kb()} KB)\n\n"
+                f"Engine: **{db_info['label']}** · `{db_info['target']}`{size_note}\n\n"
                 f"Events: **{db_counts['events']}** · Reports: **{db_counts['scenario_reports']}** · Bulk: **{db_counts['bulk_assessments']}**"
             )
             if st.button("Reload from DB", icon=":material/refresh:", width="stretch", key="btn_reload_db"):
                 cnt = state.load_from_db()
-                st.session_state.last_action_msg = f"Reloaded {cnt} event(s) from SQLite."
+                st.session_state.last_action_msg = f"Reloaded {cnt} event(s) from {db_info['label']}."
                 st.rerun()
             if not st.session_state.confirm_reset:
                 if st.button("Reset simulation state", icon=":material/delete:", width="stretch", key="btn_reset_ask"):
@@ -1452,13 +1457,62 @@ elif active_page == "Simulation History":
 
 elif active_page == "Audit Logs":
     with st.container(border=True):
-        st.subheader("Persistent audit log & SQLite browser", icon=":material/receipt_long:")
-        c_dl, c_tbl, c_lim = st.columns([1, 2, 1], vertical_alignment="bottom")
+        st.subheader(f"DBMS Connection ({db_info['label']})", icon=":material/database:")
+        st.caption(
+            f"Active backend: **{db_info['label']}** · Target: `{db_info['target']}` · "
+            "Supports PostgreSQL (`postgresql://...`), MySQL / MariaDB (`mysql://...`), or built-in SQLite fallback."
+        )
+        with st.expander("Connect external PostgreSQL or MySQL DBMS (or configure Streamlit Cloud Secrets)", on_change="rerun", key="exp_dbms_cfg") as dbms_exp:
+            if dbms_exp.open:
+                url_input = st.text_input(
+                    "DBMS Connection URL",
+                    value=st.session_state.custom_db_url,
+                    type="password",
+                    placeholder="postgresql://user:password@host:5432/sentinel  or  mysql://user:password@host:3306/sentinel",
+                    key="aud_db_url_in",
+                )
+                dc1, dc2 = st.columns(2)
+                with dc1:
+                    if st.button("Connect & Initialize Schema", type="primary", width="stretch", key="aud_db_connect"):
+                        if not url_input.strip():
+                            st.warning("Enter a PostgreSQL or MySQL connection URL first.")
+                        else:
+                            try:
+                                new_db = get_database(url_input.strip())
+                                st.session_state.custom_db_url = url_input.strip()
+                                st.session_state.sim_state = SimulationState(db=new_db, auto_load=True)
+                                st.session_state.last_action_msg = f"Connected cleanly to {new_db.backend_info()['label']} DBMS."
+                                st.rerun()
+                            except Exception as exc:
+                                st.error(f"DBMS connection failed: {exc}")
+                with dc2:
+                    if st.button("Reset to built-in SQLite", width="stretch", key="aud_db_sqlite"):
+                        st.session_state.custom_db_url = ""
+                        base_db = get_database("")
+                        st.session_state.sim_state = SimulationState(db=base_db, auto_load=True)
+                        st.session_state.last_action_msg = f"Switched back to {base_db.backend_info()['label']} backend."
+                        st.rerun()
+                st.caption("For **Streamlit Community Cloud** (App Settings -> Secrets), set:")
+                st.code(
+                    'DATABASE_URL = "postgresql://user:password@db-host:5432/postgres"\n'
+                    '# Or MySQL:\n'
+                    '# DATABASE_URL = "mysql://user:password@db-host:3306/sentinel"',
+                    language="toml",
+                )
+
+    with st.container(border=True):
+        st.subheader(f"Persistent audit log & {db_info['label']} table browser", icon=":material/receipt_long:")
+        c_dl, c_json, c_tbl, c_lim = st.columns([1, 1, 1.6, 0.9], vertical_alignment="bottom")
         with c_dl:
             try:
-                st.download_button("Download sentinel.db", db.export_bytes(), f"sentinel_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db", "application/x-sqlite3", width="stretch", icon=":material/download:")
+                ext_lbl = "Download sentinel.db" if db.backend == "sqlite" else "Download DB Snapshot"
+                ext_mime = "application/x-sqlite3" if db.backend == "sqlite" else "application/json"
+                ext_suf = "db" if db.backend == "sqlite" else "json"
+                st.download_button(ext_lbl, db.export_bytes(), f"sentinel_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{ext_suf}", ext_mime, width="stretch", icon=":material/download:")
             except Exception as exc:
                 st.warning(f"Export unavailable: {exc}")
+        with c_json:
+            st.download_button("Export JSON Dump", db.export_json_bytes(), f"sentinel_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json", "application/json", width="stretch", icon=":material/data_object:")
         with c_tbl:
             sel_tbl = st.selectbox("Database table", list(ALLOWED_TABLES), index=7, key="aud_tbl")
         with c_lim:
@@ -1466,7 +1520,7 @@ elif active_page == "Audit Logs":
 
         rows = db.query_table(sel_tbl, limit=int(lim))
         if rows:
-            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", alt=f"SQLite table {sel_tbl}")
+            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", alt=f"{db_info['label']} table {sel_tbl}")
         else:
             st.caption(f"Table `{sel_tbl}` currently contains 0 rows.")
 
