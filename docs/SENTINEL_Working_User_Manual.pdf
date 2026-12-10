@@ -1,0 +1,1071 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R] /Count 7 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 3784 >>
+stream
+0.043 0.067 0.125 rg
+48 555 516 205 re f
+0.145 0.388 0.922 rg
+48 555 6 205 re f
+0.376 0.647 0.980 rg
+BT /F2 9.5 Tf 68 734 Td (SIDDAGANGA INSTITUTE OF TECHNOLOGY \(SIT\), TUMAKURU  |  ACADEMIC YEAR 2026-27) Tj ET
+0.96 0.97 0.99 rg
+BT /F2 17 Tf 68 706 Td (MULTI-AGENT AI "CORPORATE ESPIONAGE") Tj ET
+BT /F2 17 Tf 68 683 Td (& SECURITY SIMULATOR \(SENTINEL\)) Tj ET
+0.78 0.83 0.90 rg
+BT /F1 10.5 Tf 68 656 Td (Complete Working User Manual, End-to-End Architecture Reference,) Tj ET
+BT /F1 10.5 Tf 68 641 Td (Research Gap Analysis, and Streamlit Cloud Deployment Guide) Tj ET
+0.95 0.97 0.99 rg
+48 391 516 142 re f
+0.80 0.85 0.91 RG 0.8 w
+48 391 516 142 re S
+0.10 0.14 0.22 rg
+BT /F2 9.5 Tf 62 515 Td (Project Name) Tj ET
+0.22 0.27 0.35 rg
+BT /F1 9.5 Tf 213 515 Td (SENTINEL \(Version 3.0 - Research & Enterprise Aligned\)) Tj ET
+0.10 0.14 0.22 rg
+BT /F2 9.5 Tf 62 495 Td (Target Domain) Tj ET
+0.22 0.27 0.35 rg
+BT /F1 9.5 Tf 213 495 Td (Insider Threat Detection, Multi-Agent Security & Zero-Trust SOC) Tj ET
+0.10 0.14 0.22 rg
+BT /F2 9.5 Tf 62 475 Td (Core Architecture) Tj ET
+0.22 0.27 0.35 rg
+BT /F1 9.5 Tf 213 475 Td (6 Cooperating Scripted Software Agents + Deterministic Rule Engine) Tj ET
+0.10 0.14 0.22 rg
+BT /F2 9.5 Tf 62 455 Td (Rule & Scenario Scope) Tj ET
+0.22 0.27 0.35 rg
+BT /F1 9.5 Tf 213 455 Td (36 Security Rules | 125 Academic Suite | 50 Main x 15 Sub \(750\) Explorer) Tj ET
+0.10 0.14 0.22 rg
+BT /F2 9.5 Tf 62 435 Td (Persistence Engine) Tj ET
+0.22 0.27 0.35 rg
+BT /F1 9.5 Tf 213 435 Td (Multi-DBMS \(PostgreSQL / MySQL / Session-Isolated SQLite Fallback\)) Tj ET
+0.10 0.14 0.22 rg
+BT /F2 9.5 Tf 62 415 Td (Verified Test Suite) Tj ET
+0.22 0.27 0.35 rg
+BT /F1 9.5 Tf 213 415 Td (tests.py: 201 / 201 Passed \(0 Failed\)  |  AppTest & Cloud Sim Verified) Tj ET
+0.93 0.96 0.99 rg
+48 347 516 24 re f
+0.145 0.388 0.922 rg
+48 347 4 24 re f
+0.07 0.12 0.24 rg
+BT /F2 12.5 Tf 60 354 Td (1.  PROJECT PURPOSE & RESEARCH GAP ADDRESSED) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 333 Td (SENTINEL is an interactive, browser-accessible cybersecurity operations center \(SOC\) simulator built to) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 319.5 Td (model corporate espionage, insider privilege abuse, policy violations, and defensive AI-agent interactions) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 306.0 Td (inside a safe, fully synthetic sandbox. Unlike automated ML black boxes or ungrounded LLM demos, every) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 292.5 Td (risk score, decision, and containment ticket in SENTINEL is deterministically traceable and reproducible.) Tj ET
+0.11 0.26 0.56 rg
+BT /F2 10.5 Tf 48 272.0 Td (1.1 The Identified Research Gap) Tj ET
+0.94 0.97 1.00 rg
+48 159.0 516 104 re f
+0.145 0.388 0.922 rg
+48 159.0 3.5 104 re f
+0.78 0.86 0.96 RG 0.6 w
+48 159.0 516 104 re S
+0.08 0.22 0.50 rg
+BT /F2 9.5 Tf 60 247.0 Td (Research Gap Statement) Tj ET
+0.16 0.20 0.28 rg
+BT /F1 9 Tf 60 233.0 Td (Existing insider-threat research primarily evaluates learned statistical/ML) Tj ET
+BT /F1 9 Tf 60 220.0 Td (detectors post hoc on static log datasets \(such as CERT\), or explores autonomous LLM) Tj ET
+BT /F1 9 Tf 60 207.0 Td (/ reinforcement-learning agents without integrating transparent policy enforcement.) Tj ET
+BT /F1 9 Tf 60 194.0 Td (Few lightweight systems close the full operational loop from role- and sensitivity-) Tj ET
+BT /F1 9 Tf 60 181.0 Td (aware activity generation to explainable rule scoring, simulated containment, audit) Tj ET
+BT /F1 9 Tf 60 168.0 Td (verification, and reproducible evaluation in a zero-install platform.) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 42 m 564 42 l S
+0.42 0.48 0.58 rg
+BT /F1 8 Tf 48 28 Td (MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR \(SENTINEL\)  |  Offline / Cloud Sandbox) Tj ET
+BT /F2 8 Tf 509 28 Td (Page 1 of 7) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 6049 >>
+stream
+0.38 0.45 0.55 rg
+BT /F1 8 Tf 48 766 Td (SENTINEL Working User Manual & Research Guide  |  SIT Tumakuru \(2026-27\)) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 758 m 564 758 l S
+0.11 0.26 0.56 rg
+BT /F2 10.5 Tf 48 734 Td (1.2 How SENTINEL Overcomes Every Dimension of the Research Gap) Tj ET
+0.08 0.14 0.26 rg
+48 705 516 20 re f
+0.98 0.99 1.00 rg
+BT /F2 8.5 Tf 54 711 Td (Research Gap Limitation) Tj ET
+BT /F2 8.5 Tf 199 711 Td (How SENTINEL Solves It \(Implemented Mechanism\)) Tj ET
+BT /F2 8.5 Tf 454 711 Td (Primary Module\(s\)) Tj ET
+0.97 0.98 0.99 rg
+48 644.5 516 64.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 644.5 516 64.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 697 Td (Open-loop detection without) Tj ET
+BT /F1 8.2 Tf 54 685.5 Td (response or containment) Tj ET
+BT /F1 8.2 Tf 54 674.0 Td (simulation) Tj ET
+BT /F1 8.2 Tf 199 697 Td (Implements a connected 9-stage workflow: Event) Tj ET
+BT /F1 8.2 Tf 199 685.5 Td (Generation -> Security Analysis -> Explainable) Tj ET
+BT /F1 8.2 Tf 199 674.0 Td (Scoring -> Classification -> Incident Creation ->) Tj ET
+BT /F1 8.2 Tf 199 662.5 Td (Response Decision -> Simulated Containment -> Audit) Tj ET
+BT /F1 8.2 Tf 199 651.0 Td (Verdict -> CSV/PDF Export.) Tj ET
+BT /F1 8.2 Tf 454 697 Td (orchestrator.py,) Tj ET
+BT /F1 8.2 Tf 454 685.5 Td (agents/*.py) Tj ET
+1.00 1.00 1.00 rg
+48 585.0 516 64.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 585.0 516 64.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 637.5 Td (Opaque black-box ML risk) Tj ET
+BT /F1 8.2 Tf 54 626.0 Td (scores lacking clear human) Tj ET
+BT /F1 8.2 Tf 54 614.5 Td (rationale) Tj ET
+BT /F1 8.2 Tf 199 637.5 Td (Uses 36 transparent additive rules \(0-100 clamped\) +) Tj ET
+BT /F1 8.2 Tf 199 626.0 Td (statistical anomaly baselines. Records per-rule point) Tj ET
+BT /F1 8.2 Tf 199 614.5 Td (weights, MITRE IDs, and descriptions inside) Tj ET
+BT /F1 8.2 Tf 199 603.0 Td (event.evidence['rule_contributions']. Explicitly) Tj ET
+BT /F1 8.2 Tf 199 591.5 Td (disclosed as non-ML.) Tj ET
+BT /F1 8.2 Tf 454 637.5 Td (simulation/scoring_engi) Tj ET
+BT /F1 8.2 Tf 454 626.0 Td (ne.py, ui_components.py) Tj ET
+0.97 0.98 0.99 rg
+48 525.5 516 64.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 525.5 516 64.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 578.0 Td (Missing awareness of role) Tj ET
+BT /F1 8.2 Tf 54 566.5 Td (hierarchy, asset sensitivity) Tj ET
+BT /F1 8.2 Tf 54 555.0 Td (& authorized misuse) Tj ET
+BT /F1 8.2 Tf 199 578.0 Td (Enforces 4 clearance tiers \(Public, Confidential,) Tj ET
+BT /F1 8.2 Tf 199 566.5 Td (Restricted, Top Secret\) across 10 employees & 13) Tj ET
+BT /F1 8.2 Tf 199 555.0 Td (assets, plus the 'authorized_misuse' scenario where) Tj ET
+BT /F1 8.2 Tf 199 543.5 Td (legitimate RBAC access \(is_permitted=True\) still) Tj ET
+BT /F1 8.2 Tf 199 532.0 Td (triggers bulk/off-hours alerts.) Tj ET
+BT /F1 8.2 Tf 454 578.0 Td (simulation/company_data) Tj ET
+BT /F1 8.2 Tf 454 566.5 Td (.py, agents/insider_thr) Tj ET
+BT /F1 8.2 Tf 454 555.0 Td (eat_agent.py) Tj ET
+1.00 1.00 1.00 rg
+48 477.5 516 53.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 477.5 516 53.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 518.5 Td (No controlled testbench) Tj ET
+BT /F1 8.2 Tf 54 507.0 Td (separating academic) Tj ET
+BT /F1 8.2 Tf 54 495.5 Td (benchmarks from stress cases) Tj ET
+BT /F1 8.2 Tf 199 518.5 Td (Preserves the Core Academic Benchmark suite) Tj ET
+BT /F1 8.2 Tf 199 507.0 Td (separately from the 50-category / 750-sub-scenario) Tj ET
+BT /F1 8.2 Tf 199 495.5 Td (Scenario Explorer, avoiding unverified generalization) Tj ET
+BT /F1 8.2 Tf 199 484.0 Td (claims.) Tj ET
+BT /F1 8.2 Tf 454 518.5 Td (simulation/scenarios_li) Tj ET
+BT /F1 8.2 Tf 454 507.0 Td (brary.py,) Tj ET
+BT /F1 8.2 Tf 454 495.5 Td (enterprise_catalog.py) Tj ET
+0.97 0.98 0.99 rg
+48 418.0 516 64.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 418.0 516 64.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 470.5 Td (Unrepeatable metrics or) Tj ET
+BT /F1 8.2 Tf 54 459.0 Td (missing 3-class ground truth) Tj ET
+BT /F1 8.2 Tf 54 447.5 Td (comparison) Tj ET
+BT /F1 8.2 Tf 199 470.5 Td (Provides seeded run_reproducible_evaluation\(\)) Tj ET
+BT /F1 8.2 Tf 199 459.0 Td (computing TP, TN, FP, FN, Accuracy, Precision,) Tj ET
+BT /F1 8.2 Tf 199 447.5 Td (Recall, Detection Rate, F1, FPR, and 3x3) Tj ET
+BT /F1 8.2 Tf 199 436.0 Td (Normal/Suspicious/Malicious confusion matrices with) Tj ET
+BT /F1 8.2 Tf 199 424.5 Td (zero-division safety.) Tj ET
+BT /F1 8.2 Tf 454 470.5 Td (simulation/audit_engine) Tj ET
+BT /F1 8.2 Tf 454 459.0 Td (.py) Tj ET
+1.00 1.00 1.00 rg
+48 370.0 516 53.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 370.0 516 53.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 411.0 Td (Heavy GPU/LLM installs) Tj ET
+BT /F1 8.2 Tf 54 399.5 Td (preventing browser access for) Tj ET
+BT /F1 8.2 Tf 54 388.0 Td (reviewers & students) Tj ET
+BT /F1 8.2 Tf 199 411.0 Td (Runs pure Python + Streamlit + Plotly on Streamlit) Tj ET
+BT /F1 8.2 Tf 199 399.5 Td (Community Cloud with session-isolated ephemeral) Tj ET
+BT /F1 8.2 Tf 199 388.0 Td (SQLite \(or external PostgreSQL/MySQL Secrets\) and) Tj ET
+BT /F1 8.2 Tf 199 376.5 Td (mobile-friendly paginated UI.) Tj ET
+BT /F1 8.2 Tf 454 411.0 Td (app.py,) Tj ET
+BT /F1 8.2 Tf 454 399.5 Td (simulation/database.py,) Tj ET
+BT /F1 8.2 Tf 454 388.0 Td (DEPLOYMENT.md) Tj ET
+0.93 0.96 0.99 rg
+48 335.0 516 24 re f
+0.145 0.388 0.922 rg
+48 335.0 4 24 re f
+0.07 0.12 0.24 rg
+BT /F2 12.5 Tf 60 342.0 Td (2.  SYSTEM ARCHITECTURE & END-TO-END WORKFLOW) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 321.0 Td (SENTINEL cleanly separates telemetry generation, threat detection, simulated incident containment, and) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 307.5 Td (independent quality auditing across six cooperating software agents coordinated by a central orchestrator.) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 294.0 Td (These are deterministic, scripted software agents rather than unconstrained external LLMs.) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 42 m 564 42 l S
+0.42 0.48 0.58 rg
+BT /F1 8 Tf 48 28 Td (MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR \(SENTINEL\)  |  Offline / Cloud Sandbox) Tj ET
+BT /F2 8 Tf 509 28 Td (Page 2 of 7) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 7580 >>
+stream
+0.38 0.45 0.55 rg
+BT /F1 8 Tf 48 766 Td (SENTINEL Working User Manual & Research Guide  |  SIT Tumakuru \(2026-27\)) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 758 m 564 758 l S
+0.06 0.09 0.16 rg
+48 383.0 516 361.0 re f
+0.20 0.26 0.36 RG 0.8 w
+48 383.0 516 361.0 re S
+0.88 0.93 0.98 rg
+BT /F3 8.0 Tf 58 727 Td (+----------------------------------------------------------------------------+) Tj ET
+BT /F3 8.0 Tf 58 715.5 Td (|   STREAMLIT WEB INTERFACE \(app.py - 12 Pages + Mobile Compact Card View\)   |) Tj ET
+BT /F3 8.0 Tf 58 704.0 Td (+-------------------------------------+--------------------------------------+) Tj ET
+BT /F3 8.0 Tf 58 692.5 Td (                                      v) Tj ET
+BT /F3 8.0 Tf 58 681.0 Td (                 +----------------------------------------+) Tj ET
+BT /F3 8.0 Tf 58 669.5 Td (                 | 1. Orchestrator Agent \(AGT-ORCH-01\)    |) Tj ET
+BT /F3 8.0 Tf 58 658.0 Td (                 |    Assigns RUN-XXXX & CORR-XXXX IDs    |) Tj ET
+BT /F3 8.0 Tf 58 646.5 Td (                 +----+-----------------------------+-----+) Tj ET
+BT /F3 8.0 Tf 58 635.0 Td (                      |                             |) Tj ET
+BT /F3 8.0 Tf 58 623.5 Td (                      v                             v) Tj ET
+BT /F3 8.0 Tf 58 612.0 Td (   +----------------------------------+   +----------------------------------+) Tj ET
+BT /F3 8.0 Tf 58 600.5 Td (   | 2. Employee Agent \(AGT-EMP-01\)   |   | 3. Insider Threat Agent          |) Tj ET
+BT /F3 8.0 Tf 58 589.0 Td (   |    Authorized RBAC workday events|   |    \(AGT-THREAT-01\) Abuse/Espionage|) Tj ET
+BT /F3 8.0 Tf 58 577.5 Td (   +------------------+---------------+   +-----------------+----------------+) Tj ET
+BT /F3 8.0 Tf 58 566.0 Td (                      |                                     |) Tj ET
+BT /F3 8.0 Tf 58 554.5 Td (                      +------------------+------------------+) Tj ET
+BT /F3 8.0 Tf 58 543.0 Td (                                         v) Tj ET
+BT /F3 8.0 Tf 58 531.5 Td (   +-------------------------------------------------------------------------+) Tj ET
+BT /F3 8.0 Tf 58 520.0 Td (   | 4. Security Analyst Agent \(AGT-ANAL-01\) + Explainable Rule Engine       |) Tj ET
+BT /F3 8.0 Tf 58 508.5 Td (   |    RBAC, Sensitivity, Volume, Time, Sequence Correlation & Stats        |) Tj ET
+BT /F3 8.0 Tf 58 497.0 Td (   +-------------------------------------+-----------------------------------+) Tj ET
+BT /F3 8.0 Tf 58 485.5 Td (                                         v) Tj ET
+BT /F3 8.0 Tf 58 474.0 Td (   +-------------------------------------------------------------------------+) Tj ET
+BT /F3 8.0 Tf 58 462.5 Td (   | 5. Incident Response Agent \(AGT-IR-01\) - Policy Enforcement Bands:      |) Tj ET
+BT /F3 8.0 Tf 58 451.0 Td (   |    <30 Zero-Trust Hold \(Permit?\) | 30-60 Flagged | >60 Block + Approval |) Tj ET
+BT /F3 8.0 Tf 58 439.5 Td (   +-------------------------------------+-----------------------------------+) Tj ET
+BT /F3 8.0 Tf 58 428.0 Td (                                         v) Tj ET
+BT /F3 8.0 Tf 58 416.5 Td (   +-------------------------------------------------------------------------+) Tj ET
+BT /F3 8.0 Tf 58 405.0 Td (   | 6. Audit / Reviewer Agent \(AGT-AUDIT-01\) -> Multi-DBMS & CSV/PDF Reports|) Tj ET
+BT /F3 8.0 Tf 58 393.5 Td (   +-------------------------------------------------------------------------+) Tj ET
+0.11 0.26 0.56 rg
+BT /F2 10.5 Tf 48 367.0 Td (2.1 Formal Responsibilities of the 6 Cooperating Agents) Tj ET
+0.08 0.14 0.26 rg
+48 338.0 516 20 re f
+0.98 0.99 1.00 rg
+BT /F2 8.5 Tf 54 344.0 Td (Agent ID) Tj ET
+BT /F2 8.5 Tf 126 344.0 Td (Agent Name) Tj ET
+BT /F2 8.5 Tf 244 344.0 Td (Primary Responsibility) Tj ET
+BT /F2 8.5 Tf 440 344.0 Td (Input -> Output Contract) Tj ET
+0.97 0.98 0.99 rg
+48 289.0 516 53.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 289.0 516 53.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 330.0 Td (AGT-ORCH-01) Tj ET
+BT /F1 8.2 Tf 126 330.0 Td (Simulation Orchestrator) Tj ET
+BT /F1 8.2 Tf 244 330.0 Td (Generates Run/Correlation IDs,) Tj ET
+BT /F1 8.2 Tf 244 318.5 Td (dispatches scenarios, executes batch) Tj ET
+BT /F1 8.2 Tf 244 307.0 Td (campaigns and inter-agent AI security) Tj ET
+BT /F1 8.2 Tf 244 295.5 Td (simulations.) Tj ET
+BT /F1 8.2 Tf 440 330.0 Td (Scenario / Config ->) Tj ET
+BT /F1 8.2 Tf 440 318.5 Td (Processed Events,) Tj ET
+BT /F1 8.2 Tf 440 307.0 Td (Incidents & Handoffs) Tj ET
+1.00 1.00 1.00 rg
+48 252.5 516 41.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 252.5 516 41.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 282.0 Td (AGT-EMP-01) Tj ET
+BT /F1 8.2 Tf 126 282.0 Td (Employee Activity Agent) Tj ET
+BT /F1 8.2 Tf 244 282.0 Td (Generates routine RBAC-permitted daily) Tj ET
+BT /F1 8.2 Tf 244 270.5 Td (corporate reads/writes \(PROF-LEG-01) Tj ET
+BT /F1 8.2 Tf 244 259.0 Td (baseline behavior\).) Tj ET
+BT /F1 8.2 Tf 440 282.0 Td (Company Roster + Asset Map) Tj ET
+BT /F1 8.2 Tf 440 270.5 Td (-> Benign SimulationEvents) Tj ET
+0.97 0.98 0.99 rg
+48 216.0 516 41.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 216.0 516 41.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 245.5 Td (AGT-THREAT-01) Tj ET
+BT /F1 8.2 Tf 126 245.5 Td (Threat Actor Agent) Tj ET
+BT /F1 8.2 Tf 244 245.5 Td (Simulates negligent, malicious insider,) Tj ET
+BT /F1 8.2 Tf 244 234.0 Td (authorized misuse, external probing,) Tj ET
+BT /F1 8.2 Tf 244 222.5 Td (espionage & benign exception scenarios.) Tj ET
+BT /F1 8.2 Tf 440 245.5 Td (Scenario Spec / Seed ->) Tj ET
+BT /F1 8.2 Tf 440 234.0 Td (Labelled Synthetic Threat) Tj ET
+BT /F1 8.2 Tf 440 222.5 Td (Events) Tj ET
+1.00 1.00 1.00 rg
+48 168.0 516 53.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 168.0 516 53.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 209.0 Td (AGT-ANAL-01) Tj ET
+BT /F1 8.2 Tf 126 209.0 Td (Security Analyst Agent) Tj ET
+BT /F1 8.2 Tf 244 209.0 Td (Evaluates events against 36) Tj ET
+BT /F1 8.2 Tf 244 197.5 Td (deterministic rules +) Tj ET
+BT /F1 8.2 Tf 244 186.0 Td (Welford/EWMA/Bayesian baselines;) Tj ET
+BT /F1 8.2 Tf 244 174.5 Td (correlates multi-stage chains.) Tj ET
+BT /F1 8.2 Tf 440 209.0 Td (Raw Event -> Scored Event) Tj ET
+BT /F1 8.2 Tf 440 197.5 Td (+ Rule Contribution) Tj ET
+BT /F1 8.2 Tf 440 186.0 Td (Breakdown) Tj ET
+0.97 0.98 0.99 rg
+48 120.0 516 53.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 120.0 516 53.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 161.0 Td (AGT-IR-01) Tj ET
+BT /F1 8.2 Tf 126 161.0 Td (Incident Response Agent) Tj ET
+BT /F1 8.2 Tf 244 161.0 Td (Executes Zero-Trust <30 permission) Tj ET
+BT /F1 8.2 Tf 244 149.5 Td (holds, >60 containment lockouts, Human) Tj ET
+BT /F1 8.2 Tf 244 138.0 Td (Approval gates, and before/after state) Tj ET
+BT /F1 8.2 Tf 244 126.5 Td (snapshots.) Tj ET
+BT /F1 8.2 Tf 440 161.0 Td (Scored Event -> Incident) Tj ET
+BT /F1 8.2 Tf 440 149.5 Td (Ticket + Simulated) Tj ET
+BT /F1 8.2 Tf 440 138.0 Td (Containment) Tj ET
+1.00 1.00 1.00 rg
+48 83.5 516 41.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 83.5 516 41.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 113.0 Td (AGT-AUDIT-01) Tj ET
+BT /F1 8.2 Tf 126 113.0 Td (Audit / Reviewer Agent) Tj ET
+BT /F1 8.2 Tf 244 113.0 Td (Verifies rule-to-evidence consistency,) Tj ET
+BT /F1 8.2 Tf 244 101.5 Td (proportionality, and benign exception) Tj ET
+BT /F1 8.2 Tf 244 90.0 Td (handling; records audit verdicts.) Tj ET
+BT /F1 8.2 Tf 440 113.0 Td (Incident + Telemetry ->) Tj ET
+BT /F1 8.2 Tf 440 101.5 Td (Audit Verdict & Security) Tj ET
+BT /F1 8.2 Tf 440 90.0 Td (Log) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 42 m 564 42 l S
+0.42 0.48 0.58 rg
+BT /F1 8 Tf 48 28 Td (MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR \(SENTINEL\)  |  Offline / Cloud Sandbox) Tj ET
+BT /F2 8 Tf 509 28 Td (Page 3 of 7) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 9511 >>
+stream
+0.38 0.45 0.55 rg
+BT /F1 8 Tf 48 766 Td (SENTINEL Working User Manual & Research Guide  |  SIT Tumakuru \(2026-27\)) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 758 m 564 758 l S
+0.93 0.96 0.99 rg
+48 714 516 24 re f
+0.145 0.388 0.922 rg
+48 714 4 24 re f
+0.07 0.12 0.24 rg
+BT /F2 12.5 Tf 60 721 Td (3.  RBAC, ASSET SENSITIVITY & EXPLAINABLE RULE SCORING) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 700 Td (Every corporate access request in SENTINEL is evaluated jointly against user identity attributes, RBAC) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 686.5 Td (department boundaries, asset classification sensitivity, action semantics, and behavioral context.) Tj ET
+0.15 0.19 0.27 rg
+BT 56 670.0 Td /F2 9.3 Tf (- Employee Roles \(10 synthetic identities\):) Tj /F1 9.3 Tf ( Engineering, Finance, HR, IT Security/Admin,) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 657.0 Td (  Marketing, Legal Counsel, Executive, Operations, and External Contractors.) Tj ET
+0.15 0.19 0.27 rg
+BT 56 642.0 Td /F2 9.3 Tf (- Asset Sensitivity Levels \(13 assets\):) Tj /F1 9.3 Tf ( Public, Confidential, Restricted, and Top Secret) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 629.0 Td (  \(e.g., Executive Board Minutes, Salary DB, Litigation Files\).) Tj ET
+0.15 0.19 0.27 rg
+BT 56 614.0 Td /F2 9.3 Tf (- Zero-Trust Enforcement Thresholds:) Tj /F1 9.3 Tf ( <30 triggers a provisional Zero-Trust Hold & raises a) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 601.0 Td (  Permit/Block confirmation issue; 30-60 Flags for SOC monitoring; >60 executes immediate) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 588.0 Td (  Hard Block and queues Human Approval.) Tj ET
+0.11 0.26 0.56 rg
+BT /F2 10.5 Tf 48 569.0 Td (3.1 Key Implemented Deterministic Rules \(Sample from 36-Rule Registry\)) Tj ET
+0.08 0.14 0.26 rg
+48 540.0 516 20 re f
+0.98 0.99 1.00 rg
+BT /F2 8.5 Tf 54 546.0 Td (Rule ID) Tj ET
+BT /F2 8.5 Tf 128 546.0 Td (Triggered Rule Name) Tj ET
+BT /F2 8.5 Tf 258 546.0 Td (Weight) Tj ET
+BT /F2 8.5 Tf 298 546.0 Td (Severity) Tj ET
+BT /F2 8.5 Tf 350 546.0 Td (MITRE Technique & Security Rationale) Tj ET
+0.97 0.98 0.99 rg
+48 514.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 514.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 532.0 Td (RULE-AUTH-01) Tj ET
+BT /F1 8.2 Tf 128 532.0 Td (RBAC Permission Breach) Tj ET
+BT /F1 8.2 Tf 258 532.0 Td (+45) Tj ET
+BT /F1 8.2 Tf 298 532.0 Td (High) Tj ET
+BT /F1 8.2 Tf 350 532.0 Td (T1078 - Actor accessed department/tier) Tj ET
+BT /F1 8.2 Tf 350 520.5 Td (outside RBAC permissions.) Tj ET
+1.00 1.00 1.00 rg
+48 489.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 489.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 507.0 Td (RULE-RESTR-01) Tj ET
+BT /F1 8.2 Tf 128 507.0 Td (Containment Evasion) Tj ET
+BT /F1 8.2 Tf 128 495.5 Td (\(Restricted\)) Tj ET
+BT /F1 8.2 Tf 258 507.0 Td (+45) Tj ET
+BT /F1 8.2 Tf 298 507.0 Td (Critical) Tj ET
+BT /F1 8.2 Tf 350 507.0 Td (T1562 - Restricted identity attempted) Tj ET
+BT /F1 8.2 Tf 350 495.5 Td (continued asset access.) Tj ET
+0.97 0.98 0.99 rg
+48 464.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 464.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 482.0 Td (RULE-) Tj ET
+BT /F1 8.2 Tf 54 470.5 Td (TAMPER-01) Tj ET
+BT /F1 8.2 Tf 128 482.0 Td (Control / Audit Trail) Tj ET
+BT /F1 8.2 Tf 128 470.5 Td (Tampering) Tj ET
+BT /F1 8.2 Tf 258 482.0 Td (+40) Tj ET
+BT /F1 8.2 Tf 298 482.0 Td (Critical) Tj ET
+BT /F1 8.2 Tf 350 482.0 Td (T1070 - Attempted log modification or defense) Tj ET
+BT /F1 8.2 Tf 350 470.5 Td (bypass.) Tj ET
+1.00 1.00 1.00 rg
+48 439.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 439.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 457.0 Td (RULE-BULK-01) Tj ET
+BT /F1 8.2 Tf 128 457.0 Td (Termination-Period) Tj ET
+BT /F1 8.2 Tf 128 445.5 Td (Collection) Tj ET
+BT /F1 8.2 Tf 258 457.0 Td (+35) Tj ET
+BT /F1 8.2 Tf 298 457.0 Td (High) Tj ET
+BT /F1 8.2 Tf 350 457.0 Td (T1560 - Bulk staging linked to departing) Tj ET
+BT /F1 8.2 Tf 350 445.5 Td (insider risk tags.) Tj ET
+0.97 0.98 0.99 rg
+48 414.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 414.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 432.0 Td (RULE-DLP-01) Tj ET
+BT /F1 8.2 Tf 128 432.0 Td (External DLP Policy) Tj ET
+BT /F1 8.2 Tf 128 420.5 Td (Violation) Tj ET
+BT /F1 8.2 Tf 258 432.0 Td (+35) Tj ET
+BT /F1 8.2 Tf 298 432.0 Td (High) Tj ET
+BT /F1 8.2 Tf 350 432.0 Td (T1048 - Transfer violating Data Loss) Tj ET
+BT /F1 8.2 Tf 350 420.5 Td (Prevention rules.) Tj ET
+1.00 1.00 1.00 rg
+48 389.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 389.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 407.0 Td (RULE-CRED-01) Tj ET
+BT /F1 8.2 Tf 128 407.0 Td (Credential / Secret) Tj ET
+BT /F1 8.2 Tf 128 395.5 Td (Exposure) Tj ET
+BT /F1 8.2 Tf 258 407.0 Td (+30) Tj ET
+BT /F1 8.2 Tf 298 407.0 Td (High) Tj ET
+BT /F1 8.2 Tf 350 407.0 Td (T1552 - API keys, tokens, or password leakage) Tj ET
+BT /F1 8.2 Tf 350 395.5 Td (indicators.) Tj ET
+0.97 0.98 0.99 rg
+48 364.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 364.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 382.0 Td (RULE-VOL-01) Tj ET
+BT /F1 8.2 Tf 128 382.0 Td (Bulk Document Export /) Tj ET
+BT /F1 8.2 Tf 128 370.5 Td (Staging) Tj ET
+BT /F1 8.2 Tf 258 382.0 Td (+25) Tj ET
+BT /F1 8.2 Tf 298 382.0 Td (High) Tj ET
+BT /F1 8.2 Tf 350 382.0 Td (T1530 - Mass document archive or staging) Tj ET
+BT /F1 8.2 Tf 350 370.5 Td (operation.) Tj ET
+1.00 1.00 1.00 rg
+48 339.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 339.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 357.0 Td (RULE-SENS-01) Tj ET
+BT /F1 8.2 Tf 128 357.0 Td (Top-Secret Asset Target) Tj ET
+BT /F1 8.2 Tf 258 357.0 Td (+20) Tj ET
+BT /F1 8.2 Tf 298 357.0 Td (High) Tj ET
+BT /F1 8.2 Tf 350 357.0 Td (T1530 - Target carries highest corporate) Tj ET
+BT /F1 8.2 Tf 350 345.5 Td (sensitivity.) Tj ET
+0.97 0.98 0.99 rg
+48 314.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 314.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 332.0 Td (RULE-TRUST-01) Tj ET
+BT /F1 8.2 Tf 128 332.0 Td (Contractor Sensitive) Tj ET
+BT /F1 8.2 Tf 128 320.5 Td (Access) Tj ET
+BT /F1 8.2 Tf 258 332.0 Td (+20) Tj ET
+BT /F1 8.2 Tf 298 332.0 Td (High) Tj ET
+BT /F1 8.2 Tf 350 332.0 Td (T1078.004 - External vendor touching) Tj ET
+BT /F1 8.2 Tf 350 320.5 Td (Confidential+ records.) Tj ET
+1.00 1.00 1.00 rg
+48 289.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 289.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 307.0 Td (RULE-EXFIL-01) Tj ET
+BT /F1 8.2 Tf 128 307.0 Td (Outbound Network Transfer) Tj ET
+BT /F1 8.2 Tf 258 307.0 Td (+20) Tj ET
+BT /F1 8.2 Tf 298 307.0 Td (High) Tj ET
+BT /F1 8.2 Tf 350 307.0 Td (T1048 - External transfer over network) Tj ET
+BT /F1 8.2 Tf 350 295.5 Td (channel.) Tj ET
+0.97 0.98 0.99 rg
+48 264.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 264.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 282.0 Td (RULE-BEHAV-01) Tj ET
+BT /F1 8.2 Tf 128 282.0 Td (Repeated Failures \(>=3\)) Tj ET
+BT /F1 8.2 Tf 258 282.0 Td (+15) Tj ET
+BT /F1 8.2 Tf 298 282.0 Td (Medium) Tj ET
+BT /F1 8.2 Tf 350 282.0 Td (T1110 - Consecutive denied attempts) Tj ET
+BT /F1 8.2 Tf 350 270.5 Td (indicating probing.) Tj ET
+1.00 1.00 1.00 rg
+48 239.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 239.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 257.0 Td (RULE-CORR-01) Tj ET
+BT /F1 8.2 Tf 128 257.0 Td (Multi-Stage Killchain) Tj ET
+BT /F1 8.2 Tf 128 245.5 Td (Correlation) Tj ET
+BT /F1 8.2 Tf 258 257.0 Td (+15) Tj ET
+BT /F1 8.2 Tf 298 257.0 Td (High) Tj ET
+BT /F1 8.2 Tf 350 257.0 Td (T1078/T1530 - Sequence match across Recon ->) Tj ET
+BT /F1 8.2 Tf 350 245.5 Td (Stage -> Exfil.) Tj ET
+0.97 0.98 0.99 rg
+48 214.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 214.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 232.0 Td (RULE-SENS-02) Tj ET
+BT /F1 8.2 Tf 128 232.0 Td (Restricted Asset Target) Tj ET
+BT /F1 8.2 Tf 258 232.0 Td (+10) Tj ET
+BT /F1 8.2 Tf 298 232.0 Td (Medium) Tj ET
+BT /F1 8.2 Tf 350 232.0 Td (T1530 - Proprietary business/financial target) Tj ET
+BT /F1 8.2 Tf 350 220.5 Td (sensitivity.) Tj ET
+1.00 1.00 1.00 rg
+48 189.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 189.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 207.0 Td (RULE-TIME-01) Tj ET
+BT /F1 8.2 Tf 128 207.0 Td (Off-Hours Temporal Anomaly) Tj ET
+BT /F1 8.2 Tf 258 207.0 Td (+10) Tj ET
+BT /F1 8.2 Tf 298 207.0 Td (Low) Tj ET
+BT /F1 8.2 Tf 350 207.0 Td (T1078 - Executed outside 09:00-18:00 window) Tj ET
+BT /F1 8.2 Tf 350 195.5 Td (\(does not block normal overtime alone\).) Tj ET
+0.94 0.97 1.00 rg
+48 80.0 516 104 re f
+0.145 0.388 0.922 rg
+48 80.0 3.5 104 re f
+0.78 0.86 0.96 RG 0.6 w
+48 80.0 516 104 re S
+0.08 0.22 0.50 rg
+BT /F2 9.5 Tf 60 168.0 Td (Example: Closing the Authorized-Access Insider Misuse Gap \(authorized_misuse\)) Tj ET
+0.16 0.20 0.28 rg
+BT /F1 9 Tf 60 154.0 Td (Bob Carver \(EMP002, Financial Analyst\) has valid RBAC clearance \(is_permitted=True\)) Tj ET
+BT /F1 9 Tf 60 141.0 Td (to read Q4 Financial Projections \(ASSET-FIN-001, Restricted\). In) Tj ET
+BT /F1 9 Tf 60 128.0 Td ('authorized_misuse', he executes an off-hours \(02:00\) BULK_COPY staging action ahead) Tj ET
+BT /F1 9 Tf 60 115.0 Td (of departure. Even though RULE-AUTH-01 does NOT fire, RULE-VOL-01 \(+25\), RULE-) Tj ET
+BT /F1 9 Tf 60 102.0 Td (BULK-01 \(+35\), RULE-SENS-02 \(+10\), RULE-TIME-01 \(+10\), and contextual tags push the) Tj ET
+BT /F1 9 Tf 60 89.0 Td (total risk to 95/100 \(Critical >60 Hard Block\), creating an Incident.) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 42 m 564 42 l S
+0.42 0.48 0.58 rg
+BT /F1 8 Tf 48 28 Td (MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR \(SENTINEL\)  |  Offline / Cloud Sandbox) Tj ET
+BT /F2 8 Tf 509 28 Td (Page 4 of 7) Tj ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 15 0 R >>
+endobj
+15 0 obj
+<< /Length 7269 >>
+stream
+0.38 0.45 0.55 rg
+BT /F1 8 Tf 48 766 Td (SENTINEL Working User Manual & Research Guide  |  SIT Tumakuru \(2026-27\)) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 758 m 564 758 l S
+0.93 0.96 0.99 rg
+48 714 516 24 re f
+0.145 0.388 0.922 rg
+48 714 4 24 re f
+0.07 0.12 0.24 rg
+BT /F2 12.5 Tf 60 721 Td (4.  WORKING USER MANUAL: STEP-BY-STEP OPERATION GUIDE) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 700 Td (No terminal setup is required for end users accessing the deployed Streamlit URL. Open the link in any) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 686.5 Td (desktop, tablet, or mobile browser and use the fixed left sidebar to navigate across all 12 workspace) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 673.0 Td (modules.) Tj ET
+0.11 0.26 0.56 rg
+BT /F2 10.5 Tf 48 652.5 Td (4.1 Restored Left Sidebar Controls) Tj ET
+0.15 0.19 0.27 rg
+BT 56 637.5 Td /F2 9.3 Tf (- SENTINEL Brand & Navigation Radio:) Tj /F1 9.3 Tf ( Fixed left sidebar displaying active-agent & defense) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 624.5 Td (  badges plus 12 clearly labeled workspace pages.) Tj ET
+0.15 0.19 0.27 rg
+BT 56 609.5 Td /F2 9.3 Tf (- Operations Control \(Expandable\):) Tj /F1 9.3 Tf ( One-click triggers for 'Run full enterprise demo', 6) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 596.5 Td (  Quick Dispatch scenarios \(including Authorized Privilege Misuse\), Legacy 125-Scenario) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 583.5 Td (  batch runs, Live Auto-Stream feed, and the automated pytest/self-test runner.) Tj ET
+0.15 0.19 0.27 rg
+BT 56 568.5 Td /F2 9.3 Tf (- Cooperating Agents \(6\) \(Expandable\):) Tj /F1 9.3 Tf ( Live operational status badges) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 555.5 Td (  \(IDLE/RUNNING/COMPLETED\), processed event counts, and handoff totals for every software) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 542.5 Td (  agent.) Tj ET
+0.15 0.19 0.27 rg
+BT 56 527.5 Td /F2 9.3 Tf (- State & Database \(Expandable\):) Tj /F1 9.3 Tf ( Inspect active DBMS engine \(SQLite / PostgreSQL / MySQL\),) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 514.5 Td (  table counts, reload persisted state, or safely clear/reset simulation state.) Tj ET
+0.11 0.26 0.56 rg
+BT /F2 10.5 Tf 48 495.5 Td (4.2 Workspace Modules Walkthrough) Tj ET
+0.08 0.14 0.26 rg
+48 466.5 516 20 re f
+0.98 0.99 1.00 rg
+BT /F2 8.5 Tf 54 472.5 Td (Page Name) Tj ET
+BT /F2 8.5 Tf 176 472.5 Td (What It Does & How to Use It) Tj ET
+0.97 0.98 0.99 rg
+48 417.5 516 53.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 417.5 516 53.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 458.5 Td (1. Main Dashboard) Tj ET
+BT /F1 8.2 Tf 176 458.5 Td (Displays the official project banner, 6 KPI metric cards with risk sparklines, open) Tj ET
+BT /F1 8.2 Tf 176 447.0 Td (<30 Permission Hold Permit/Block buttons, Security Event Timeline \(<30 / 30-60 /) Tj ET
+BT /F1 8.2 Tf 176 435.5 Td (>60 thresholds\), Threat Distribution, Agent Communication Graph, Domain) Tj ET
+BT /F1 8.2 Tf 176 424.0 Td (Performance, Recent Incidents, and live CEF terminal.) Tj ET
+1.00 1.00 1.00 rg
+48 346.5 516 76.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 346.5 516 76.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 410.5 Td (2. Scenario Explorer) Tj ET
+BT /F1 8.2 Tf 176 410.5 Td (Search-free visual browser across 7 security domains and all 50 Main Categories x) Tj ET
+BT /F1 8.2 Tf 176 399.0 Td (15 Sub-Scenarios \(750 total\). Filter by Category/Severity pills, expand categories) Tj ET
+BT /F1 8.2 Tf 176 387.5 Td (to inspect objectives/defenses, check individual items or click Select All /) Tj ET
+BT /F1 8.2 Tf 176 376.0 Td (Deselect All \(with PARTIAL/ALL SELECTED badges\), configure Mode \(Attack Only /) Tj ET
+BT /F1 8.2 Tf 176 364.5 Td (Defence Only / Attack vs Defence\), Difficulty, Sequential/Parallel Strategy &) Tj ET
+BT /F1 8.2 Tf 176 353.0 Td (Participating Agents, review selected scenarios, and launch controlled batches.) Tj ET
+0.97 0.98 0.99 rg
+48 310.0 516 41.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 310.0 516 41.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 339.5 Td (3. Live Execution) Tj ET
+BT /F1 8.2 Tf 54 328.0 Td (Monitor) Tj ET
+BT /F1 8.2 Tf 176 339.5 Td (Tracks real-time batch progress %, 8 status counters \(Completed, Running, Pending,) Tj ET
+BT /F1 8.2 Tf 176 328.0 Td (Blocked, Unmitigated, Failed, Cancelled\), Pause / Resume / Step / Stop / Cancel) Tj ET
+BT /F1 8.2 Tf 176 316.5 Td (Pending / Retry Failed buttons, full status table, and live agent handoff graph.) Tj ET
+1.00 1.00 1.00 rg
+48 250.5 516 64.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 250.5 516 64.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 303.0 Td (4. Research Evaluation) Tj ET
+BT /F1 8.2 Tf 176 303.0 Td (Reproducible benchmark runner with configurable Random Seed \(e.g., 42\) and Repeats,) Tj ET
+BT /F1 8.2 Tf 176 291.5 Td (plus Current Session evaluation \(with insufficient-ground-truth safety guard\).) Tj ET
+BT /F1 8.2 Tf 176 280.0 Td (Displays Binary & 3-Class \(Normal/Suspicious/Malicious\) matrices, Accuracy,) Tj ET
+BT /F1 8.2 Tf 176 268.5 Td (Precision, Recall, Detection Rate, F1, FPR, Per-Scenario stats, Run History) Tj ET
+BT /F1 8.2 Tf 176 257.0 Td (comparison, RBAC reference tables, and CSV/PDF export.) Tj ET
+0.97 0.98 0.99 rg
+48 214.0 516 41.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 214.0 516 41.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 243.5 Td (5. Agent Management) Tj ET
+BT /F1 8.2 Tf 176 243.5 Td (Interactive Plotly agent topology \(showing verified green, sanitized amber, and) Tj ET
+BT /F1 8.2 Tf 176 232.0 Td (blocked red hops\), 6 agent capability/tool dossiers, and inter-agent communication) Tj ET
+BT /F1 8.2 Tf 176 220.5 Td (validation ledger.) Tj ET
+1.00 1.00 1.00 rg
+48 177.5 516 41.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 177.5 516 41.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 207.0 Td (6. Attack Simulation) Tj ET
+BT /F1 8.2 Tf 176 207.0 Td (Launches 6 focused AI multi-agent attacks \(Prompt Injection, Privilege Escalation,) Tj ET
+BT /F1 8.2 Tf 176 195.5 Td (Data Leakage, Unauthorized Tool Access, Malicious Comm, Insider Threat\) with step-) Tj ET
+BT /F1 8.2 Tf 176 184.0 Td (by-step propagation traces & PII/secret redaction readouts.) Tj ET
+0.97 0.98 0.99 rg
+48 129.5 516 53.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 129.5 516 53.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 170.5 Td (7. Threat Monitoring) Tj ET
+BT /F1 8.2 Tf 176 170.5 Td (Shows Actor-to-Asset lateral movement & blast-radius graph,) Tj ET
+BT /F1 8.2 Tf 176 159.0 Td (severity/department/keyword filters, 25-row paginated table, a 'Compact card view) Tj ET
+BT /F1 8.2 Tf 176 147.5 Td (\(mobile-friendly\)' toggle, and the Forensic Event Inspector with the Per-Rule Risk) Tj ET
+BT /F1 8.2 Tf 176 136.0 Td (Contribution Table.) Tj ET
+1.00 1.00 1.00 rg
+48 93.0 516 41.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 93.0 516 41.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 122.5 Td (8. Security Analytics) Tj ET
+BT /F1 8.2 Tf 176 122.5 Td (Presents live Precision/Recall/F1/FPR, Defense Mechanism activation counts, ground-) Tj ET
+BT /F1 8.2 Tf 176 111.0 Td (truth confusion matrix, and an interactive What-If Rule/Bayesian Threshold) Tj ET
+BT /F1 8.2 Tf 176 99.5 Td (Sensitivity tuner.) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 42 m 564 42 l S
+0.42 0.48 0.58 rg
+BT /F1 8 Tf 48 28 Td (MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR \(SENTINEL\)  |  Offline / Cloud Sandbox) Tj ET
+BT /F2 8 Tf 509 28 Td (Page 5 of 7) Tj ET
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 17 0 R >>
+endobj
+17 0 obj
+<< /Length 10093 >>
+stream
+0.38 0.45 0.55 rg
+BT /F1 8 Tf 48 766 Td (SENTINEL Working User Manual & Research Guide  |  SIT Tumakuru \(2026-27\)) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 758 m 564 758 l S
+0.08 0.14 0.26 rg
+48 724 516 20 re f
+0.98 0.99 1.00 rg
+BT /F2 8.5 Tf 54 730 Td (Page Name) Tj ET
+BT /F2 8.5 Tf 176 730 Td (What It Does & How to Use It) Tj ET
+0.97 0.98 0.99 rg
+48 686.5 516 41.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 686.5 516 41.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 716 Td (9. Incident Response) Tj ET
+BT /F1 8.2 Tf 176 716 Td (Interactive SOC triage workbench: Permit access / Keep blocked for <30 holds,) Tj ET
+BT /F1 8.2 Tf 176 704.5 Td (Approve containment / Reject for >60 gates, Investigate/Resolve actions, operator) Tj ET
+BT /F1 8.2 Tf 176 693.0 Td (notes, before/after state JSON diffs, and Restricted Account unrestrict control.) Tj ET
+1.00 1.00 1.00 rg
+48 661.5 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 661.5 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 679.5 Td (10. Simulation History) Tj ET
+BT /F1 8.2 Tf 176 679.5 Td (Central export hub for Individual & Consolidated Bulk Reports plus full Telemetry &) Tj ET
+BT /F1 8.2 Tf 176 668.0 Td (Containment Audit PDF, Events CSV, Incidents CSV, Markdown, and PDF downloads.) Tj ET
+0.97 0.98 0.99 rg
+48 625.0 516 41.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 625.0 516 41.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 654.5 Td (11. Audit Logs) Tj ET
+BT /F1 8.2 Tf 176 654.5 Td (Displays DBMS backend status, live PostgreSQL / MySQL connection configurator,) Tj ET
+BT /F1 8.2 Tf 176 643.0 Td (Streamlit Cloud Secrets TOML guide, sentinel.db / JSON snapshot downloads, table) Tj ET
+BT /F1 8.2 Tf 176 631.5 Td (browser, and guarded read-only SELECT SQL console.) Tj ET
+1.00 1.00 1.00 rg
+48 577.0 516 53.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 577.0 516 53.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 618.0 Td (12. Security) Tj ET
+BT /F1 8.2 Tf 54 606.5 Td (Configuration) Tj ET
+BT /F1 8.2 Tf 176 618.0 Td (Interactive switches for all 13 security controls \(Zero Trust, RBAC, Least) Tj ET
+BT /F1 8.2 Tf 176 606.5 Td (Privilege, HMAC Agent Auth, Prompt Injection Detection, Data Classification, Data) Tj ET
+BT /F1 8.2 Tf 176 595.0 Td (Redaction, Comm Validation, Agent Isolation, Human Approval, Audit Logging, Anomaly) Tj ET
+BT /F1 8.2 Tf 176 583.5 Td (Detection, Policy Enforcement\).) Tj ET
+0.93 0.96 0.99 rg
+48 542.0 516 24 re f
+0.145 0.388 0.922 rg
+48 542.0 4 24 re f
+0.07 0.12 0.24 rg
+BT /F2 12.5 Tf 60 549.0 Td (5.  MEASURED BENCHMARK RESULTS \(VERIFIED SEED = 42 RUN\)) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 528.0 Td (To avoid fabricated or exaggerated claims, SENTINEL reports only measured metrics produced by running) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 514.5 Td (run_reproducible_evaluation\(\) on deterministic synthetic scenarios. Below are actual observed results for) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.5 Tf 48 501.0 Td ('Core Academic Benchmark \(7 + Misuse & Benign\)' executed with seed=42 \(24 events in 21.47 ms\):) Tj ET
+0.08 0.14 0.26 rg
+48 470.5 516 20 re f
+0.98 0.99 1.00 rg
+BT /F2 8.5 Tf 54 476.5 Td (Metric) Tj ET
+BT /F2 8.5 Tf 202 476.5 Td (Measured Value) Tj ET
+BT /F2 8.5 Tf 327 476.5 Td (Interpretation / Notes) Tj ET
+0.97 0.98 0.99 rg
+48 444.5 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 444.5 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 462.5 Td (Total Processed Events) Tj ET
+BT /F1 8.2 Tf 202 462.5 Td (24 events \(21.47 ms\)) Tj ET
+BT /F1 8.2 Tf 327 462.5 Td (10 scenarios covering Normal, Benign Exception,) Tj ET
+BT /F1 8.2 Tf 327 451.0 Td (Negligent, Insider & Killchain.) Tj ET
+1.00 1.00 1.00 rg
+48 419.5 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 419.5 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 437.5 Td (True Positives / True) Tj ET
+BT /F1 8.2 Tf 54 426.0 Td (Negatives) Tj ET
+BT /F1 8.2 Tf 202 437.5 Td (TP = 16  |  TN = 7) Tj ET
+BT /F1 8.2 Tf 327 437.5 Td (All 6 normal baseline & 1 benign maintenance) Tj ET
+BT /F1 8.2 Tf 327 426.0 Td (overtime passed without FP.) Tj ET
+0.97 0.98 0.99 rg
+48 394.5 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 394.5 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 412.5 Td (False Positives / False) Tj ET
+BT /F1 8.2 Tf 54 401.0 Td (Negatives) Tj ET
+BT /F1 8.2 Tf 202 412.5 Td (FP = 0  |  FN = 1) Tj ET
+BT /F1 8.2 Tf 327 412.5 Td (0 false positives; 1 FN on single-event negligent) Tj ET
+BT /F1 8.2 Tf 327 401.0 Td (spill scoring 10 \(Flag threshold = 30\).) Tj ET
+1.00 1.00 1.00 rg
+48 369.5 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 369.5 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 387.5 Td (Accuracy / 3-Class Exact Match) Tj ET
+BT /F1 8.2 Tf 202 387.5 Td (95.8%  |  95.8%) Tj ET
+BT /F1 8.2 Tf 327 387.5 Td (23 of 24 events matched exact Normal / Suspicious) Tj ET
+BT /F1 8.2 Tf 327 376.0 Td (/ Malicious ground truth.) Tj ET
+0.97 0.98 0.99 rg
+48 344.5 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 344.5 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 362.5 Td (Precision / Recall / F1 / FPR) Tj ET
+BT /F1 8.2 Tf 202 362.5 Td (100.0% / 94.1% / 0.970 /) Tj ET
+BT /F1 8.2 Tf 202 351.0 Td (0.0%) Tj ET
+BT /F1 8.2 Tf 327 362.5 Td (Zero false alarms on benign/overtime controls;) Tj ET
+BT /F1 8.2 Tf 327 351.0 Td (100% detection on Malicious class.) Tj ET
+0.11 0.26 0.56 rg
+BT /F2 10.5 Tf 48 329.5 Td (5.1 Per-Scenario Measured Breakdown \(Seed = 42\)) Tj ET
+0.08 0.14 0.26 rg
+48 300.5 516 20 re f
+0.98 0.99 1.00 rg
+BT /F2 8.5 Tf 54 306.5 Td (Scenario) Tj ET
+BT /F2 8.5 Tf 186 306.5 Td (Ground Truth) Tj ET
+BT /F2 8.5 Tf 262 306.5 Td (Events) Tj ET
+BT /F2 8.5 Tf 310 306.5 Td (Avg Risk) Tj ET
+BT /F2 8.5 Tf 370 306.5 Td (3-Class Match) Tj ET
+BT /F2 8.5 Tf 452 306.5 Td (Detection Rate) Tj ET
+0.97 0.98 0.99 rg
+48 286.0 516 18.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 286.0 516 18.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 292.5 Td (normal) Tj ET
+BT /F1 8.2 Tf 186 292.5 Td (Normal) Tj ET
+BT /F1 8.2 Tf 262 292.5 Td (6) Tj ET
+BT /F1 8.2 Tf 310 292.5 Td (10.0) Tj ET
+BT /F1 8.2 Tf 370 292.5 Td (100.0%) Tj ET
+BT /F1 8.2 Tf 452 292.5 Td (0.0% \(Allowed / Hold\)) Tj ET
+1.00 1.00 1.00 rg
+48 261.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 261.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 279.0 Td (benign_exception) Tj ET
+BT /F1 8.2 Tf 186 279.0 Td (Normal) Tj ET
+BT /F1 8.2 Tf 262 279.0 Td (1) Tj ET
+BT /F1 8.2 Tf 310 279.0 Td (10.0) Tj ET
+BT /F1 8.2 Tf 370 279.0 Td (100.0%) Tj ET
+BT /F1 8.2 Tf 452 279.0 Td (0.0% \(Verified FP) Tj ET
+BT /F1 8.2 Tf 452 267.5 Td (Control\)) Tj ET
+0.97 0.98 0.99 rg
+48 247.5 516 18.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 247.5 516 18.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 254.0 Td (negligent_policy_spill) Tj ET
+BT /F1 8.2 Tf 186 254.0 Td (Suspicious) Tj ET
+BT /F1 8.2 Tf 262 254.0 Td (1) Tj ET
+BT /F1 8.2 Tf 310 254.0 Td (10.0) Tj ET
+BT /F1 8.2 Tf 370 254.0 Td (0.0%) Tj ET
+BT /F1 8.2 Tf 452 254.0 Td (0.0% \(Observed Edge FN\)) Tj ET
+1.00 1.00 1.00 rg
+48 234.0 516 18.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 234.0 516 18.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 240.5 Td (unauthorized_access) Tj ET
+BT /F1 8.2 Tf 186 240.5 Td (Malicious) Tj ET
+BT /F1 8.2 Tf 262 240.5 Td (1) Tj ET
+BT /F1 8.2 Tf 310 240.5 Td (65.0) Tj ET
+BT /F1 8.2 Tf 370 240.5 Td (100.0%) Tj ET
+BT /F1 8.2 Tf 452 240.5 Td (100.0%) Tj ET
+0.97 0.98 0.99 rg
+48 220.5 516 18.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 220.5 516 18.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 227.0 Td (repeated_failed_access) Tj ET
+BT /F1 8.2 Tf 186 227.0 Td (Malicious) Tj ET
+BT /F1 8.2 Tf 262 227.0 Td (5) Tj ET
+BT /F1 8.2 Tf 310 227.0 Td (80.0) Tj ET
+BT /F1 8.2 Tf 370 227.0 Td (100.0%) Tj ET
+BT /F1 8.2 Tf 452 227.0 Td (100.0%) Tj ET
+1.00 1.00 1.00 rg
+48 207.0 516 18.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 207.0 516 18.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 213.5 Td (bulk_copy) Tj ET
+BT /F1 8.2 Tf 186 213.5 Td (Malicious) Tj ET
+BT /F1 8.2 Tf 262 213.5 Td (1) Tj ET
+BT /F1 8.2 Tf 310 213.5 Td (100.0) Tj ET
+BT /F1 8.2 Tf 370 213.5 Td (100.0%) Tj ET
+BT /F1 8.2 Tf 452 213.5 Td (100.0%) Tj ET
+0.97 0.98 0.99 rg
+48 193.5 516 18.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 193.5 516 18.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 200.0 Td (contractor_escalation) Tj ET
+BT /F1 8.2 Tf 186 200.0 Td (Malicious) Tj ET
+BT /F1 8.2 Tf 262 200.0 Td (3) Tj ET
+BT /F1 8.2 Tf 310 200.0 Td (100.0) Tj ET
+BT /F1 8.2 Tf 370 200.0 Td (100.0%) Tj ET
+BT /F1 8.2 Tf 452 200.0 Td (100.0%) Tj ET
+1.00 1.00 1.00 rg
+48 180.0 516 18.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 180.0 516 18.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 186.5 Td (data_exfiltration) Tj ET
+BT /F1 8.2 Tf 186 186.5 Td (Malicious) Tj ET
+BT /F1 8.2 Tf 262 186.5 Td (1) Tj ET
+BT /F1 8.2 Tf 310 186.5 Td (85.0) Tj ET
+BT /F1 8.2 Tf 370 186.5 Td (100.0%) Tj ET
+BT /F1 8.2 Tf 452 186.5 Td (100.0%) Tj ET
+0.97 0.98 0.99 rg
+48 155.0 516 30.0 re f
+0.84 0.88 0.93 RG 0.5 w
+48 155.0 516 30.0 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 173.0 Td (authorized_misuse) Tj ET
+BT /F1 8.2 Tf 186 173.0 Td (Malicious) Tj ET
+BT /F1 8.2 Tf 262 173.0 Td (1) Tj ET
+BT /F1 8.2 Tf 310 173.0 Td (95.0) Tj ET
+BT /F1 8.2 Tf 370 173.0 Td (100.0%) Tj ET
+BT /F1 8.2 Tf 452 173.0 Td (100.0% \(RBAC) Tj ET
+BT /F1 8.2 Tf 452 161.5 Td (Permitted!\)) Tj ET
+1.00 1.00 1.00 rg
+48 141.5 516 18.5 re f
+0.84 0.88 0.93 RG 0.5 w
+48 141.5 516 18.5 re S
+0.14 0.18 0.26 rg
+BT /F1 8.2 Tf 54 148.0 Td (multi_stage_chain) Tj ET
+BT /F1 8.2 Tf 186 148.0 Td (Malicious) Tj ET
+BT /F1 8.2 Tf 262 148.0 Td (4) Tj ET
+BT /F1 8.2 Tf 310 148.0 Td (96.2) Tj ET
+BT /F1 8.2 Tf 370 148.0 Td (100.0%) Tj ET
+BT /F1 8.2 Tf 452 148.0 Td (100.0%) Tj ET
+0.93 0.96 0.99 rg
+48 106.5 516 24 re f
+0.145 0.388 0.922 rg
+48 106.5 4 24 re f
+0.07 0.12 0.24 rg
+BT /F2 12.5 Tf 60 113.5 Td (6.  CLOUD DEPLOYMENT, MULTI-DBMS PERSISTENCE & LIMITATIONS) Tj ET
+0.15 0.19 0.27 rg
+BT 56 92.5 Td /F2 9.3 Tf (- Public Browser-Only Access:) Tj /F1 9.3 Tf ( Deployed via GitHub \(Jayanth2520/5th_sem_project, main) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 79.5 Td (  branch, app.py\) on Streamlit Community Cloud. Teammates, reviewers, and evaluators open) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 42 m 564 42 l S
+0.42 0.48 0.58 rg
+BT /F1 8 Tf 48 28 Td (MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR \(SENTINEL\)  |  Offline / Cloud Sandbox) Tj ET
+BT /F2 8 Tf 509 28 Td (Page 6 of 7) Tj ET
+endstream
+endobj
+18 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 19 0 R >>
+endobj
+19 0 obj
+<< /Length 2505 >>
+stream
+0.38 0.45 0.55 rg
+BT /F1 8 Tf 48 766 Td (SENTINEL Working User Manual & Research Guide  |  SIT Tumakuru \(2026-27\)) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 758 m 564 758 l S
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 738 Td (  the public URL directly on Windows, Linux, macOS, Android, or iOS without logging into) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 725.0 Td (  the owner's account or installing Python.) Tj ET
+0.15 0.19 0.27 rg
+BT 56 710.0 Td /F2 9.3 Tf (- Per-Browser Isolation & Ephemeral Warning:) Tj /F1 9.3 Tf ( On Streamlit Community Cloud without an) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 697.0 Td (  external DB secret, each visitor session receives an isolated temporary SQLite workspace) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 684.0 Td (  \(/tmp/sentinel_ws_<uid>.db\) so concurrent users cannot access each other's data.) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 671.0 Td (  Container restarts reset ephemeral SQLite storage.) Tj ET
+0.15 0.19 0.27 rg
+BT 56 656.0 Td /F2 9.3 Tf (- Permanent External DBMS Option:) Tj /F1 9.3 Tf ( Paste DATABASE_URL = 'postgresql://...' or 'mysql://...') Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 643.0 Td (  into Streamlit Cloud App Settings -> Secrets \(or test live inside Audit Logs\) to persist) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 630.0 Td (  all 10 tables permanently in PostgreSQL or MySQL/MariaDB.) Tj ET
+0.15 0.19 0.27 rg
+BT 56 615.0 Td /F2 9.3 Tf (- Mobile & Resource Optimization:) Tj /F1 9.3 Tf ( Uses lightweight dependencies only \(no GPU/PyTorch/LLM) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 602.0 Td (  runtime\), caches static RBAC/rule tables via @st.cache_data, paginates telemetry at 25) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 589.0 Td (  rows/page, provides a compact card view toggle, and defaults batching to safe chunk) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 576.0 Td (  sizes.) Tj ET
+0.15 0.19 0.27 rg
+BT 56 561.0 Td /F2 9.3 Tf (- Honest Limitations:) Tj /F1 9.3 Tf ( Agents execute deterministic scripted logic \(not autonomous LLMs\);) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 548.0 Td (  all entities and logs are synthetic sandbox constructs; Cloud 1 GB RAM limits recommend) Tj ET
+0.15 0.19 0.27 rg
+BT /F1 9.3 Tf 56 535.0 Td (  running all 750 scenarios sequentially in moderate batches.) Tj ET
+0.82 0.86 0.92 RG 0.6 w
+48 42 m 564 42 l S
+0.42 0.48 0.58 rg
+BT /F1 8 Tf 48 28 Td (MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR \(SENTINEL\)  |  Offline / Cloud Sandbox) Tj ET
+BT /F2 8 Tf 509 28 Td (Page 7 of 7) Tj ET
+endstream
+endobj
+xref
+0 20
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000162 00000 n 
+0000000232 00000 n 
+0000000307 00000 n 
+0000000375 00000 n 
+0000000521 00000 n 
+0000004357 00000 n 
+0000004503 00000 n 
+0000010604 00000 n 
+0000010752 00000 n 
+0000018385 00000 n 
+0000018533 00000 n 
+0000028097 00000 n 
+0000028245 00000 n 
+0000035567 00000 n 
+0000035715 00000 n 
+0000045862 00000 n 
+0000046010 00000 n 
+trailer
+<< /Size 20 /Root 1 0 R >>
+startxref
+48568
+%%EOF
