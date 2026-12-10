@@ -14,16 +14,19 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from simulation.company_data import ASSETS, EMPLOYEES
+from simulation.scoring_engine import RULES_CATALOG
 from simulation.security_defenses import AGENT_PROFILES, ALLOWED_COMM_EDGES
 from simulation.state_manager import SimulationState
 
 
 OFFICIAL_PROJECT_TITLE = 'MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR'
+OFFICIAL_INSTITUTION_LINE = "Siddaganga Institute of Technology (SIT), Tumakuru · Academic Year 2026–27"
 
 PAGES: List[str] = [
     "Main Dashboard",
     "Scenario Explorer",
     "Live Execution Monitor",
+    "Research Evaluation",
     "Agent Management",
     "Attack Simulation",
     "Threat Monitoring",
@@ -38,6 +41,7 @@ PAGE_ICONS: Dict[str, str] = {
     "Main Dashboard": ":material/space_dashboard:",
     "Scenario Explorer": ":material/checklist:",
     "Live Execution Monitor": ":material/monitoring:",
+    "Research Evaluation": ":material/science:",
     "Agent Management": ":material/smart_toy:",
     "Attack Simulation": ":material/bolt:",
     "Threat Monitoring": ":material/radar:",
@@ -47,6 +51,56 @@ PAGE_ICONS: Dict[str, str] = {
     "Audit Logs": ":material/receipt_long:",
     "Security Configuration": ":material/shield_lock:",
 }
+
+
+@st.cache_data
+def cached_role_matrix_df() -> pd.DataFrame:
+    """Cached RBAC role-permission and clearance table across synthetic employees."""
+    rows = [
+        {
+            "ID": e.employee_id,
+            "Employee": e.name,
+            "Role": e.role,
+            "Department": e.department.value,
+            "Max Clearance": e.clearance_level.value,
+            "Allowed Departments": ", ".join(d.value for d in e.allowed_departments),
+            "Contractor": "Yes" if e.is_contractor else "No",
+        }
+        for e in EMPLOYEES.values()
+    ]
+    return pd.DataFrame(rows)
+
+
+@st.cache_data
+def cached_rules_catalog_df() -> pd.DataFrame:
+    """Cached transparent deterministic scoring rule registry."""
+    rows = [
+        {
+            "Rule ID": r.rule_id,
+            "Rule Name": r.name,
+            "Points": f"+{r.points}",
+            "Severity": r.severity.value,
+            "MITRE Technique": r.mitre_technique,
+            "Description": r.description,
+        }
+        for r in RULES_CATALOG.values()
+    ]
+    return pd.DataFrame(rows)
+
+
+@st.cache_data
+def cached_assets_df() -> pd.DataFrame:
+    """Cached synthetic corporate asset sensitivity catalog."""
+    rows = [
+        {
+            "Asset ID": a.asset_id,
+            "Asset Name": a.name,
+            "Sensitivity": a.classification.value,
+            "Owning Dept": a.owning_department.value,
+        }
+        for a in ASSETS.values()
+    ]
+    return pd.DataFrame(rows)
 
 RISK_COLORS: Dict[str, str] = {
     "Critical": "#EF4444",

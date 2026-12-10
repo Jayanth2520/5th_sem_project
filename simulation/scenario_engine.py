@@ -656,6 +656,9 @@ def _lines_to_pdf_bytes(title: str, lines: List[str]) -> bytes:
 def bulk_report_to_pdf_bytes(report: Dict[str, Any]) -> bytes:
     """Export a consolidated bulk security assessment report as a PDF document."""
     lines = [
+        'Project: MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR (SENTINEL)',
+        "Institution: Siddaganga Institute of Technology (SIT), Tumakuru | Academic Year: 2026-27",
+        "Scoring Methodology: Deterministic Transparent Rules (non-ML) + Simulated Containment",
         f"Timestamp: {report['timestamp']}",
         f"Execution Mode: {report['mode']} ({report['execution_strategy']})",
         f"Executed / Selected: {report['total_executed']} / {report['total_selected']}",
@@ -683,17 +686,19 @@ def bulk_report_to_pdf_bytes(report: Dict[str, Any]) -> bytes:
 def single_report_to_pdf_bytes(sr: Dict[str, Any]) -> bytes:
     """Export an individual sub-scenario security report as a PDF document."""
     lines = [
+        'Project: MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR (SENTINEL)',
+        "Institution: Siddaganga Institute of Technology (SIT), Tumakuru | Academic Year: 2026-27",
         f"Report ID: {sr.get('report_id', '')} | Timestamp: {sr.get('timestamp', '')}",
         f"Main Scenario: {sr.get('main_scenario', '')} ({sr.get('domain', '')})",
         f"Sub-Scenario: {sr.get('sub_id', '')} - {sr.get('sub_scenario', '')}",
-        f"Mode: {sr.get('mode', '')} | Severity: {sr.get('severity', '')}",
+        f"Mode: {sr.get('mode', '')} | Severity: {sr.get('severity', '')} | Difficulty: {sr.get('difficulty', 'High')}",
         f"Attack Objective: {sr.get('attack_objective', '')}",
         f"Agents Involved: {', '.join(sr.get('agents_involved', []))}",
         f"Outcome: Attack Succeeded={sr.get('attack_succeeded', False)} | Detected={sr.get('detected', False)} | Blocked={sr.get('blocked', False)}",
         f"Detection Time: {sr.get('detection_time_ms', 0.0)} ms",
         f"Risk Assessment: {sr.get('risk_assessment', '')}",
         f"Security Mechanisms Triggered: {', '.join(sr.get('security_mechanisms_triggered', [])) or 'None'}",
-        f"Actions Blocked: {', '.join(sr.get('actions_blocked', [])) or 'None'}",
+        f"Actions Blocked / Containment: {', '.join(sr.get('actions_blocked', [])) or 'None'}",
         f"Simulated Data Exposure: {sr.get('simulated_data_exposure', '')}",
         f"Final Recommendations: {sr.get('final_recommendations', '')}",
         "",
@@ -701,3 +706,81 @@ def single_report_to_pdf_bytes(sr: Dict[str, Any]) -> bytes:
         *[f"  {step}" for step in sr.get("execution_timeline", [])],
     ]
     return _lines_to_pdf_bytes(f"SENTINEL Scenario Report - {sr.get('sub_id', '')}", lines)
+
+
+def telemetry_audit_pdf_bytes(state: SimulationState) -> bytes:
+    """Export complete event, rule-contribution, incident, and containment audit report as PDF."""
+    inc_by_ev = {inc.triggering_event_id: inc for inc in state.incidents}
+    lines = [
+        'Project: MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR (SENTINEL)',
+        "Institution: Siddaganga Institute of Technology (SIT), Tumakuru | Academic Year: 2026-27",
+        f"Generated At: {datetime.now().isoformat(timespec='seconds')}",
+        f"Total Telemetry Events: {len(state.events)} | Total Incidents: {len(state.incidents)}",
+        "Note: Scores derive from deterministic rule weights (0-100 clamped), not trained ML.",
+        "",
+        "Event -> Rule Contribution -> Containment Audit Trail:",
+    ]
+    for ev in reversed(state.events[-80:]):
+        inc = inc_by_ev.get(ev.event_id)
+        rules_txt = ", ".join(ev.matched_rule_ids) or "None (<30 Hold)"
+        inc_txt = f"{inc.incident_id} [{inc.containment_status} / {inc.audit_verdict}]" if inc else "No Incident"
+        lines.append(
+            f"- {ev.event_id} | {ev.timestamp.strftime('%Y-%m-%d %H:%M:%S')} | {ev.actor_name} ({ev.actor_role}) | "
+            f"{ev.action.value} -> {ev.asset_name} [{ev.asset_classification}] | Risk {ev.risk_score}/100 ({ev.risk_level.value}) | "
+            f"Decision: {ev.decision.value} | Rules: {rules_txt} | {inc_txt}"
+        )
+    return _lines_to_pdf_bytes("SENTINEL Telemetry & Containment Audit Report", lines)
+
+
+def research_eval_to_csv_bytes(eval_runs: List[Dict[str, Any]]) -> bytes:
+    """Export one or more research evaluation experiment summaries as CSV."""
+    if not eval_runs:
+        return b""
+    rows = [
+        {
+            "Eval ID": r["eval_id"],
+            "Timestamp": r["timestamp"],
+            "Seed": r["seed"],
+            "Suite": r["suite"],
+            "Events": r["total_events"],
+            "TP": r["tp"],
+            "TN": r["tn"],
+            "FP": r["fp"],
+            "FN": r["fn"],
+            "Accuracy": r["accuracy"],
+            "Precision": r["precision"],
+            "Recall": r["recall"],
+            "Detection Rate": r["detection_rate"],
+            "F1 Score": r["f1_score"],
+            "FPR": r["fpr"],
+            "3-Class Accuracy": r["three_class_accuracy"],
+            "Exec Time (ms)": r["execution_time_ms"],
+        }
+        for r in eval_runs
+    ]
+    return reports_to_csv_bytes(rows)
+
+
+def research_eval_to_pdf_bytes(r: Dict[str, Any]) -> bytes:
+    """Export a single Research Evaluation experiment report as PDF."""
+    lines = [
+        'Project: MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR (SENTINEL)',
+        "Institution: Siddaganga Institute of Technology (SIT), Tumakuru | Academic Year: 2026-27",
+        f"Evaluation ID: {r['eval_id']} | Timestamp: {r['timestamp']}",
+        f"Suite: {r['suite']} | Seed: {r['seed']} | Repeats: {r['repeats']}",
+        f"Processed Events: {r['total_events']} | Execution Time: {r['execution_time_ms']} ms",
+        "",
+        "Binary Confusion Matrix & Research Metrics (Measured Synthetic Benchmark):",
+        f"  TP: {r['tp']} | TN: {r['tn']} | FP: {r['fp']} | FN: {r['fn']}",
+        f"  Accuracy: {r['accuracy']*100:.1f}% | Precision: {r['precision']*100:.1f}% | Recall: {r['recall']*100:.1f}%",
+        f"  Detection Rate: {r['detection_rate']*100:.1f}% | F1-Score: {r['f1_score']:.3f} | FPR: {r['fpr']*100:.1f}%",
+        f"  3-Class (Normal / Suspicious / Malicious) Exact Accuracy: {r['three_class_accuracy']*100:.1f}%",
+        "",
+        "Per-Scenario Breakdown:",
+    ]
+    for sc in r.get("per_scenario", []):
+        lines.append(
+            f"  - {sc['Scenario']} (GT: {sc['Ground Truth']}): n={sc['Events']}, "
+            f"Avg Risk={sc['Avg Risk Score']}, 3-Class Match={sc['3-Class Match (%)']}%, Detect={sc['Detection Rate (%)']}%"
+        )
+    return _lines_to_pdf_bytes(f"SENTINEL Research Evaluation Report - {r['eval_id']}", lines)

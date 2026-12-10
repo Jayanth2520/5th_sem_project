@@ -4,11 +4,14 @@ Enterprise Blended SOC & Scenario-Driven Simulation Platform - app.py
 """
 
 from datetime import datetime
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 from typing import Any, Dict, List, Set
+import uuid
 
 _SENTINEL_ROOT = str(Path(__file__).resolve().parent)
 if _SENTINEL_ROOT not in sys.path:
@@ -19,9 +22,14 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from orchestrator import SentinelOrchestrator
-from simulation.audit_engine import compute_threshold_sensitivity
+from simulation.audit_engine import (
+    compute_simulation_metrics,
+    compute_three_class_breakdown,
+    compute_threshold_sensitivity,
+    run_reproducible_evaluation,
+)
 from simulation.company_data import EMPLOYEES
-from simulation.database import ALLOWED_TABLES, SentinelDatabase
+from simulation.database import ALLOWED_TABLES, SentinelDatabase, resolve_configured_db_url
 from simulation.enterprise_catalog import (
     DOMAINS,
     MAIN_SCENARIOS,
@@ -37,19 +45,24 @@ from simulation.scenario_engine import (
     create_bulk_session,
     finalize_bulk_report,
     reports_to_csv_bytes,
+    research_eval_to_csv_bytes,
+    research_eval_to_pdf_bytes,
     retry_failed_in_session,
     run_sub_scenario,
     single_report_to_pdf_bytes,
     step_bulk_session,
+    telemetry_audit_pdf_bytes,
 )
 from simulation.scenarios_library import (
     SCENARIO_CATALOG,
     ScenarioCategory,
     TOTAL_SCENARIOS,
 )
+from simulation.scoring_engine import get_rule_breakdown
 from simulation.security_defenses import AGENT_PROFILES
 from simulation.state_manager import SimulationState
 from ui_components import (
+    OFFICIAL_INSTITUTION_LINE,
     OFFICIAL_PROJECT_TITLE,
     PAGE_ICONS,
     PAGES,
@@ -58,6 +71,9 @@ from ui_components import (
     build_access_graph_figure,
     build_agent_comm_graph,
     build_event_timeline_figure,
+    cached_assets_df,
+    cached_role_matrix_df,
+    cached_rules_catalog_df,
     render_insight,
     risk_band_label,
     severity_badge_markup,
@@ -75,16 +91,29 @@ st.set_page_config(
 
 # ── Database & Session State Initialization ───────────────────────────────────
 
-@st.cache_resource
-def get_database(db_url: str = "") -> SentinelDatabase:
-    """Return a shared, thread-safe database handle (PostgreSQL, MySQL, or SQLite)."""
-    return SentinelDatabase(db_url=db_url or None)
+IS_STREAMLIT_CLOUD = Path("/mount/src").exists() or bool(os.environ.get("STREAMLIT_SHARING_MODE"))
 
-
+if "session_uid" not in st.session_state:
+    st.session_state.session_uid = uuid.uuid4().hex[:10]
 if "custom_db_url" not in st.session_state:
     st.session_state.custom_db_url = ""
+if "isolate_session_db" not in st.session_state:
+    st.session_state.isolate_session_db = IS_STREAMLIT_CLOUD and not bool(resolve_configured_db_url())
 
-db: SentinelDatabase = get_database(st.session_state.custom_db_url)
+
+@st.cache_resource
+def get_database(db_url: str = "", session_scope: str = "") -> SentinelDatabase:
+    """Return a database handle (external PostgreSQL/MySQL, Cloud per-session SQLite, or local SQLite)."""
+    if db_url:
+        return SentinelDatabase(db_url=db_url)
+    if session_scope:
+        sess_file = Path(tempfile.gettempdir()) / f"sentinel_ws_{session_scope}.db"
+        return SentinelDatabase(db_path=sess_file)
+    return SentinelDatabase()
+
+
+_scope_arg = st.session_state.session_uid if (st.session_state.isolate_session_db and not st.session_state.custom_db_url) else ""
+db: SentinelDatabase = get_database(st.session_state.custom_db_url, _scope_arg)
 db_info = db.backend_info()
 
 if "sim_state" not in st.session_state:
@@ -108,6 +137,7 @@ for _key, _default in (
     ("bulk_session", None),
     ("pending_confirm_batch", None),
     ("_goto_page", None),
+    ("research_runs", []),
 ):
     if _key not in st.session_state:
         st.session_state[_key] = _default
@@ -131,6 +161,7 @@ CORE_TESTS = [
     ("normal", "Baseline workday", "Low (<30 Hold)", {"num_events": 6}),
     ("negligent_policy_spill", "Negligent policy spill", "Flagged / Hold", {}),
     ("unauthorized_access", "Unauthorized access", "High (>60 Block)", {}),
+    ("authorized_misuse", "Authorized privilege misuse", "High (>60 Block)", {}),
     ("multi_stage_chain", "Multi-stage killchain", "Critical (>60 Block)", {}),
     ("benign_exception", "Benign maintenance exception", "Low (<30 Hold)", {}),
 ]
@@ -408,9 +439,9 @@ if active_page == "Main Dashboard":
         with hl:
             st.markdown(f"## {OFFICIAL_PROJECT_TITLE}")
             st.caption(
-                f"Enterprise Multi-Agent SOC & Adversarial Simulation Platform · "
-                f"`{TOTAL_MAIN_SCENARIOS}` Main Scenarios / `{TOTAL_SUB_SCENARIOS}` Sub-Scenarios · "
-                f"Active Run `{active_run_id}`"
+                f"{OFFICIAL_INSTITUTION_LINE} · "
+                f"Deterministic Rule Engine + Zero-Trust Multi-Agent Sandbox · "
+                f"`{TOTAL_MAIN_SCENARIOS}` Main / `{TOTAL_SUB_SCENARIOS}` Sub-Scenarios"
             )
         with hr:
             with st.container(horizontal=True, horizontal_alignment="right"):
@@ -424,7 +455,7 @@ if active_page == "Main Dashboard":
                     st.badge(f"{len(permit_issues)} permit (<30)", icon=":material/help:", color="yellow")
                 if pending_approvals:
                     st.badge(f"{len(pending_approvals)} approval (>60)", icon=":material/gavel:", color="orange")
-                st.badge(f"DB: {db_counts['events']}", icon=":material/database:", color="gray")
+                st.badge(f"{db_info['label']}: {db_counts['events']}", icon=":material/database:", color="gray")
 else:
     hl, hr = st.columns([3, 2], vertical_alignment="center")
     with hl:
@@ -1036,6 +1067,164 @@ elif active_page == "Live Execution Monitor":
 
 
 # ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 4: RESEARCH EVALUATION (SYNTHETIC GROUND-TRUTH & REPRODUCIBILITY)
+# ═════════════════════════════════════════════════════════════════════════════
+
+elif active_page == "Research Evaluation":
+    render_insight(
+        "Evaluates the transparent deterministic rule scoring engine against labelled synthetic events (Normal / Suspicious / Malicious).",
+        "SENTINEL uses explicit additive rule weights and statistical baselines — NOT a trained ML/LLM detector. Core academic scenarios are measured separately from the extended 50-category scenario catalog.",
+        "Run a deterministic seeded experiment below (or evaluate your current session telemetry when sufficient Normal + Threat events exist).",
+    )
+
+    with st.container(border=True):
+        st.subheader("Reproducible benchmark experiment runner", icon=":material/science:")
+        re1, re2, re3, re4 = st.columns([2.2, 1, 1, 1.3], vertical_alignment="bottom")
+        with re1:
+            eval_suite = st.selectbox(
+                "Benchmark suite",
+                [
+                    "Core Academic Benchmark (7 + Misuse & Benign)",
+                    "Authorized-Access Misuse Stress",
+                    "Mixed Deterministic Benchmark",
+                ],
+                key="eval_suite_pick",
+            )
+        with re2:
+            eval_seed = st.number_input("Random seed", min_value=0, max_value=999999, value=42, step=1, key="eval_seed_in")
+        with re3:
+            eval_repeats = st.number_input("Repeats", min_value=1, max_value=5, value=1, step=1, key="eval_repeats_in")
+        with re4:
+            if st.button("Run Reproducible Evaluation", type="primary", width="stretch", icon=":material/play_arrow:", key="btn_run_research_eval"):
+                res_eval = run_reproducible_evaluation(orch, seed=int(eval_seed), suite=eval_suite, repeats=int(eval_repeats))
+                st.session_state.research_runs.append(res_eval)
+                st.session_state.last_action_msg = (
+                    f"Completed reproducible evaluation {res_eval['eval_id']} ({res_eval['total_events']} events in {res_eval['execution_time_ms']} ms)."
+                )
+                st.rerun()
+
+    eval_source = st.segmented_control(
+        "Evaluation data source",
+        ["Latest Seeded Experiment", "Current Live Session Telemetry"],
+        default="Latest Seeded Experiment" if st.session_state.research_runs else "Current Live Session Telemetry",
+        required=True,
+        key="eval_source_pick",
+    )
+
+    active_eval = None
+    if eval_source == "Latest Seeded Experiment":
+        if st.session_state.research_runs:
+            active_eval = st.session_state.research_runs[-1]
+        else:
+            st.info("Click **Run Reproducible Evaluation** above to generate a seeded benchmark run.")
+    else:
+        live_m = compute_simulation_metrics(state.events, state.incidents)
+        if not live_m.sufficient_ground_truth:
+            st.warning(
+                f"Insufficient ground-truth coverage in current session (`{live_m.total_events}` events; need both Normal and Suspicious/Malicious samples). "
+                "Run both baseline and threat scenarios (or click **Run Reproducible Evaluation** above) to avoid skewed 0%/100% metrics.",
+                icon=":material/warning:",
+            )
+        else:
+            three_cls = compute_three_class_breakdown(state.events)
+            active_eval = {
+                "eval_id": f"LIVE-{len(state.events)}",
+                "timestamp": datetime.now().isoformat(timespec="seconds"),
+                "seed": "Live Session",
+                "suite": "Live Session Telemetry",
+                "repeats": 1,
+                "execution_time_ms": 0.0,
+                "total_events": live_m.total_events,
+                "tp": live_m.true_positives,
+                "tn": live_m.true_negatives,
+                "fp": live_m.false_positives,
+                "fn": live_m.false_negatives,
+                "accuracy": live_m.accuracy,
+                "precision": live_m.precision,
+                "recall": live_m.recall,
+                "detection_rate": live_m.detection_rate,
+                "f1_score": live_m.f1_score,
+                "fpr": live_m.false_positive_rate,
+                "three_class_accuracy": three_cls["three_class_accuracy"],
+                "three_class_matrix": three_cls["matrix"],
+                "gt_counts": three_cls["gt_counts"],
+                "pred_counts": three_cls["pred_counts"],
+                "per_scenario": three_cls["per_scenario"],
+            }
+
+    if active_eval is not None:
+        with st.grid(6, gap="small"):
+            st.metric("Processed events", active_eval["total_events"], border=True, height="stretch")
+            st.metric("Accuracy", f"{active_eval['accuracy']*100:.1f}%", border=True, height="stretch")
+            st.metric("Precision", f"{active_eval['precision']*100:.1f}%", border=True, height="stretch")
+            st.metric("Recall / Detect", f"{active_eval['recall']*100:.1f}%", border=True, height="stretch")
+            st.metric("F1-score", f"{active_eval['f1_score']:.3f}", border=True, height="stretch")
+            st.metric("FPR / Time", f"{active_eval['fpr']*100:.1f}%", delta=f"{active_eval['execution_time_ms']} ms", border=True, height="stretch")
+
+        cm_l, cm_r = st.columns(2)
+        with cm_l:
+            with st.container(border=True):
+                st.subheader("Binary confusion matrix")
+                bin_df = pd.DataFrame([
+                    {"Actual \\ Predicted": "Normal (Negative)", "Allowed / Low (<30)": active_eval["tn"], "Flagged / Blocked (>=30)": active_eval["fp"]},
+                    {"Actual \\ Predicted": "Threat (Positive)", "Allowed / Low (<30)": active_eval["fn"], "Flagged / Blocked (>=30)": active_eval["tp"]},
+                ])
+                st.dataframe(bin_df, hide_index=True, width="stretch", alt="Binary evaluation confusion matrix")
+                st.caption(f"TP={active_eval['tp']} · TN={active_eval['tn']} · FP={active_eval['fp']} · FN={active_eval['fn']}")
+        with cm_r:
+            with st.container(border=True):
+                st.subheader(f"3-Class matrix (Exact match: {active_eval['three_class_accuracy']*100:.1f}%)")
+                m3 = active_eval["three_class_matrix"]
+                m3_df = pd.DataFrame([
+                    {"Actual \\ Predicted": gt, "Normal (<30)": m3[gt]["Normal"], "Suspicious (30-60)": m3[gt]["Suspicious"], "Malicious (>60)": m3[gt]["Malicious"]}
+                    for gt in ("Normal", "Suspicious", "Malicious")
+                ])
+                st.dataframe(m3_df, hide_index=True, width="stretch", alt="3-class Normal Suspicious Malicious confusion matrix")
+
+        if active_eval.get("per_scenario"):
+            with st.container(border=True):
+                st.subheader("Per-scenario benchmark breakdown")
+                st.dataframe(pd.DataFrame(active_eval["per_scenario"]), hide_index=True, width="stretch", alt="Per-scenario research metrics")
+
+        with st.container(horizontal=True):
+            st.download_button("Export Evaluation PDF", research_eval_to_pdf_bytes(active_eval), f"{active_eval['eval_id']}.pdf", "application/pdf", icon=":material/picture_as_pdf:")
+            if st.session_state.research_runs:
+                st.download_button("Export Run History CSV", research_eval_to_csv_bytes(st.session_state.research_runs), "sentinel_research_eval_history.csv", "text/csv", icon=":material/download:")
+
+    if st.session_state.research_runs:
+        with st.container(border=True):
+            st.subheader(f"Experiment run history & multi-run comparison ({len(st.session_state.research_runs)})")
+            hist_rows = [
+                {
+                    "Eval ID": r["eval_id"],
+                    "Seed": r["seed"],
+                    "Suite": r["suite"],
+                    "Events": r["total_events"],
+                    "Accuracy": f"{r['accuracy']*100:.1f}%",
+                    "Precision": f"{r['precision']*100:.1f}%",
+                    "Recall": f"{r['recall']*100:.1f}%",
+                    "F1": f"{r['f1_score']:.3f}",
+                    "3-Class Acc": f"{r['three_class_accuracy']*100:.1f}%",
+                    "Time (ms)": r["execution_time_ms"],
+                }
+                for r in reversed(st.session_state.research_runs)
+            ]
+            st.dataframe(pd.DataFrame(hist_rows), hide_index=True, width="stretch", alt="Research evaluation run history")
+
+    with st.expander("Reference: RBAC Role-Permission Matrix, Asset Sensitivity & Scoring Rules", on_change="rerun", key="exp_ref_rbac") as ref_exp:
+        if ref_exp.open:
+            rc_a, rc_b = st.columns(2)
+            with rc_a:
+                st.markdown("**Employee Roles & Clearances**")
+                st.dataframe(cached_role_matrix_df(), hide_index=True, width="stretch", alt="RBAC role permission matrix")
+            with rc_b:
+                st.markdown("**Corporate Asset Sensitivity Levels**")
+                st.dataframe(cached_assets_df(), hide_index=True, width="stretch", alt="Corporate asset sensitivity levels")
+            st.markdown("**Deterministic Scoring Rule Weights**")
+            st.dataframe(cached_rules_catalog_df(), hide_index=True, width="stretch", alt="Deterministic scoring rule registry")
+
+
+# ═════════════════════════════════════════════════════════════════════════════
 #  PAGE 4: AGENT MANAGEMENT
 # ═════════════════════════════════════════════════════════════════════════════
 
@@ -1169,23 +1358,49 @@ elif active_page == "Threat Monitoring":
                 "Actor": e.actor_name,
                 "Action": e.action.value,
                 "Asset": e.asset_name,
+                "Sensitivity": e.asset_classification,
+                "Permitted": "Yes" if e.is_permitted else "No",
                 "Score": e.risk_score,
                 "Policy Band": risk_band_label(e.risk_score),
                 "Decision": short_decision(e.decision.value),
-                "Bayesian": f"{e.bayesian_posterior * 100:.0f}%",
             }
             for e in filtered_ev
         ]
-        st.dataframe(pd.DataFrame(ev_table), hide_index=True, width="stretch", alt="Filtered security telemetry table")
+        # Pagination + Mobile-friendly compact card toggle
+        pg_c1, pg_c2, pg_c3 = st.columns([1.2, 1, 1.5], vertical_alignment="center")
+        page_size = 25
+        max_pg = max(1, (len(ev_table) + page_size - 1) // page_size)
+        with pg_c1:
+            tm_compact = st.toggle("Compact card view (mobile-friendly)", value=False, key="tm_compact")
+        with pg_c2:
+            cur_pg = int(st.number_input("Table page", min_value=1, max_value=max_pg, value=1, step=1, key="tm_page"))
+        with pg_c3:
+            st.caption(f"Page **{cur_pg} / {max_pg}** · `{len(filtered_ev)}` matching event(s)")
+
+        page_slice = filtered_ev[(cur_pg - 1) * page_size : cur_pg * page_size]
+        table_slice = ev_table[(cur_pg - 1) * page_size : cur_pg * page_size]
+
+        if tm_compact:
+            for ce in page_slice:
+                sev_b = severity_badge_markup(ce.risk_level.value)
+                with st.container(border=True):
+                    st.markdown(f"**`{ce.event_id}` · {ce.actor_name}** ({ce.actor_role}) &nbsp; {sev_b}")
+                    st.caption(
+                        f"{ce.action.value} -> **{ce.asset_name}** (`{ce.asset_classification}`) · "
+                        f"Authorized: `{'Yes' if ce.is_permitted else 'No'}` · Risk: **{ce.risk_score}/100** · {short_decision(ce.decision.value)}"
+                    )
+        else:
+            st.dataframe(pd.DataFrame(table_slice), hide_index=True, width="stretch", alt="Filtered security telemetry table")
+
         render_insight(
-            f"Showing {len(filtered_ev)} event(s) classified across `<30 Hold`, `30-60 Flagged`, and `>60 Blocked` bands.",
-            "Every event records matched rules, Z-score anomaly context, and Bayesian posterior probability.",
-            "Select an event below to inspect rule rationale.",
+            f"Showing {len(table_slice)} of {len(filtered_ev)} event(s) classified across `<30 Hold`, `30-60 Flagged`, and `>60 Blocked` bands.",
+            "Deterministic rules evaluate RBAC permission, asset sensitivity, action type, off-hours timing, and failure counts transparently.",
+            "Inspect any event below to view its per-rule risk contribution table.",
         )
 
         if filtered_ev:
             with st.container(border=True):
-                st.subheader("Forensic event inspector", icon=":material/troubleshoot:")
+                st.subheader("Forensic event inspector & explainable rule breakdown", icon=":material/troubleshoot:")
                 ev_map = {e.event_id: e for e in filtered_ev}
                 picked_id = st.selectbox(
                     "Select event",
@@ -1194,10 +1409,34 @@ elif active_page == "Threat Monitoring":
                     key="tm_inspect",
                 )
                 ev = ev_map[picked_id]
-                with st.grid(3, gap="small"):
+                with st.grid(4, gap="small"):
                     st.metric("Risk score", f"{ev.risk_score}/100", border=True)
-                    st.metric("Bayesian risk", f"{ev.bayesian_posterior * 100:.1f}%", border=True)
+                    st.metric("Classification", ev.risk_level.value, border=True)
+                    st.metric("RBAC authorized", "Yes" if ev.is_permitted else "No", border=True)
                     st.metric("Policy band", risk_band_label(ev.risk_score), border=True)
+
+                st.caption(
+                    f"Actor: **{ev.actor_name}** (`{ev.actor_role}`, {ev.actor_dept}) · "
+                    f"Asset: **{ev.asset_name}** (`{ev.asset_classification}`, {ev.asset_dept}) · "
+                    f"Method: Deterministic rule-based scoring (non-ML, clamped 0–100)"
+                )
+                breakdown = get_rule_breakdown(ev)
+                if breakdown:
+                    st.markdown("**Triggered rule breakdown**")
+                    bd_df = pd.DataFrame([
+                        {
+                            "Rule ID": row["rule_id"],
+                            "Triggered Rule": row["triggered_rule"],
+                            "Risk Contribution": f"+{row['risk_contribution']}",
+                            "Severity": row["severity"],
+                            "MITRE": row["mitre_technique"],
+                            "Why Triggered": row["rationale"],
+                        }
+                        for row in breakdown
+                    ])
+                    st.dataframe(bd_df, hide_index=True, width="stretch", alt="Per-rule risk contribution breakdown")
+                else:
+                    st.caption("No violation rules triggered (`0` violation points -> `<30` Zero-Trust authorization hold).")
                 for r in ev.reasons:
                     st.markdown(f"- {r}")
 
@@ -1350,6 +1589,38 @@ elif active_page == "Incident Response":
 # ═════════════════════════════════════════════════════════════════════════════
 
 elif active_page == "Simulation History":
+    with st.container(border=True):
+        st.subheader("End-to-end telemetry, incident & audit export", icon=":material/description:")
+        st.caption(
+            f"Events: **{len(state.events)}** · Incidents: **{len(state.incidents)}** · "
+            f"Agent Handoffs: **{len(state.handoffs)}**"
+        )
+        with st.container(horizontal=True):
+            st.download_button(
+                "Export Full Audit PDF",
+                telemetry_audit_pdf_bytes(state),
+                f"sentinel_audit_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf",
+                "application/pdf",
+                icon=":material/picture_as_pdf:",
+                disabled=(len(state.events) == 0),
+            )
+            st.download_button(
+                "Export Events CSV",
+                reports_to_csv_bytes(state.events_as_records()),
+                "sentinel_telemetry_events.csv",
+                "text/csv",
+                icon=":material/download:",
+                disabled=(len(state.events) == 0),
+            )
+            st.download_button(
+                "Export Incidents CSV",
+                reports_to_csv_bytes(state.incidents_as_records()),
+                "sentinel_incidents.csv",
+                "text/csv",
+                icon=":material/download:",
+                disabled=(len(state.incidents) == 0),
+            )
+
     rep_tab = st.segmented_control(
         "Report category",
         [f"Consolidated Bulk Reports ({len(state.bulk_assessments)})", f"Individual Reports ({len(state.scenario_reports)})"],
@@ -1460,8 +1731,14 @@ elif active_page == "Audit Logs":
         st.subheader(f"DBMS Connection ({db_info['label']})", icon=":material/database:")
         st.caption(
             f"Active backend: **{db_info['label']}** · Target: `{db_info['target']}` · "
-            "Supports PostgreSQL (`postgresql://...`), MySQL / MariaDB (`mysql://...`), or built-in SQLite fallback."
+            f"Session isolation: `{'Active (per-browser workspace)' if st.session_state.isolate_session_db else 'Local shared workspace'}`"
         )
+        if not db_info["is_external"]:
+            st.info(
+                "**Deployment persistence notice:** Local SQLite on Streamlit Community Cloud uses container-ephemeral storage and resets on app restarts/redeploys. "
+                "Each Cloud browser session is automatically isolated in its own temporary DB to prevent cross-user exposure; connect PostgreSQL or MySQL below for permanent storage.",
+                icon=":material/info:",
+            )
         with st.expander("Connect external PostgreSQL or MySQL DBMS (or configure Streamlit Cloud Secrets)", on_change="rerun", key="exp_dbms_cfg") as dbms_exp:
             if dbms_exp.open:
                 url_input = st.text_input(
@@ -1488,7 +1765,8 @@ elif active_page == "Audit Logs":
                 with dc2:
                     if st.button("Reset to built-in SQLite", width="stretch", key="aud_db_sqlite"):
                         st.session_state.custom_db_url = ""
-                        base_db = get_database("")
+                        reset_scope = st.session_state.session_uid if st.session_state.isolate_session_db else ""
+                        base_db = get_database("", reset_scope)
                         st.session_state.sim_state = SimulationState(db=base_db, auto_load=True)
                         st.session_state.last_action_msg = f"Switched back to {base_db.backend_info()['label']} backend."
                         st.rerun()

@@ -158,6 +158,7 @@ class SentinelOrchestrator:
             "exfiltration": self._run_exfiltration,
             "multi_stage_chain": self._run_multi_stage_chain,
             "benign_exception": self._run_benign_exception,
+            "authorized_misuse": self._run_authorized_misuse,
             "full_demo": self._run_full_demo,
         }
 
@@ -255,6 +256,10 @@ class SentinelOrchestrator:
 
     def _run_benign_exception(self, state: SimulationState, **kwargs):
         events = self.threat_agent.scenario_benign_exception(state)
+        return self._process(events, state)
+
+    def _run_authorized_misuse(self, state: SimulationState, **kwargs):
+        events = self.threat_agent.scenario_authorized_misuse(state)
         return self._process(events, state)
 
     def _run_full_demo(self, state: SimulationState, **kwargs):

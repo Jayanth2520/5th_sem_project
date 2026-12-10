@@ -572,6 +572,47 @@ url_db = SentinelDatabase(db_url="sqlite:///:memory:")
 check("URL-initialized SentinelDatabase works & masks info", url_db.backend_info()["label"] == "SQLite" and len(url_db.export_json_bytes()) > 20)
 url_db.close()
 
+# ════════════════════════════════════════════════════════════
+# 25. Research Gap Alignment, Authorized Misuse & Reproducible Evaluation
+# ════════════════════════════════════════════════════════════
+section("25. Research Evaluation, Explainable Rules & Authorized Misuse")
+from simulation.audit_engine import compute_three_class_breakdown, run_reproducible_evaluation
+from simulation.scoring_engine import get_rule_breakdown
+from simulation.scenario_engine import research_eval_to_csv_bytes, research_eval_to_pdf_bytes, telemetry_audit_pdf_bytes
+
+res_orch = SentinelOrchestrator()
+mis_state = SimulationState()
+ev_mis, inc_mis = res_orch.run_scenario("authorized_misuse", mis_state)
+check("Authorized misuse preserves RBAC is_permitted=True", len(ev_mis) == 1 and ev_mis[0].is_permitted is True)
+check("Authorized misuse scores >= 60 and raises incident", ev_mis[0].risk_score >= 60 and len(inc_mis) >= 1, f"score={ev_mis[0].risk_score}")
+
+bd = get_rule_breakdown(ev_mis[0])
+check("Explainable rule breakdown matches triggered rules", len(bd) == len(ev_mis[0].matched_rule_ids) and sum(r["risk_contribution"] for r in bd) >= ev_mis[0].risk_score)
+
+# Empty dataset division-by-zero & insufficient ground-truth safety
+empty_m = compute_simulation_metrics([])
+check("Empty evaluation handles zero division safely", empty_m.accuracy == 0.0 and empty_m.sufficient_ground_truth is False)
+
+# Deterministic reproducible evaluation across identical random seeds
+eval_run_1 = run_reproducible_evaluation(res_orch, seed=42, suite="Core Academic Benchmark (7 + Misuse & Benign)", repeats=1)
+eval_run_2 = run_reproducible_evaluation(res_orch, seed=42, suite="Core Academic Benchmark (7 + Misuse & Benign)", repeats=1)
+check("Reproducible seed=42 produces identical TP/TN/FP/FN & F1", (
+    eval_run_1["tp"] == eval_run_2["tp"]
+    and eval_run_1["tn"] == eval_run_2["tn"]
+    and eval_run_1["f1_score"] == eval_run_2["f1_score"]
+    and eval_run_1["three_class_accuracy"] == eval_run_2["three_class_accuracy"]
+))
+check("Evaluation reports accuracy, detection_rate, and 3-class matrix", (
+    0.0 <= eval_run_1["accuracy"] <= 1.0
+    and 0.0 <= eval_run_1["detection_rate"] <= 1.0
+    and set(eval_run_1["three_class_matrix"].keys()) == {"Normal", "Suspicious", "Malicious"}
+))
+check("Telemetry audit & Research evaluation PDF/CSV exports work", (
+    telemetry_audit_pdf_bytes(mis_state).startswith(b"%PDF-1.4")
+    and research_eval_to_pdf_bytes(eval_run_1).startswith(b"%PDF-1.4")
+    and len(research_eval_to_csv_bytes([eval_run_1])) > 60
+))
+
 # Summary
 section("TEST SUMMARY")
 failed = [(n, d) for ok, n, d in results if not ok]

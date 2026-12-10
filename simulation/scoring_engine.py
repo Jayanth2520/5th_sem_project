@@ -451,6 +451,7 @@ def calculate_risk(
     score = 0
     reasons: List[str] = []
     matched_rules: List[str] = []
+    contributions: List[Dict[str, object]] = []
     tactics: List[str] = []
     techniques: List[str] = []
 
@@ -459,6 +460,14 @@ def calculate_risk(
         r = RULES_CATALOG[rule_code]
         score += r.points
         matched_rules.append(r.rule_id)
+        contributions.append({
+            "rule_id": r.rule_id,
+            "triggered_rule": r.name,
+            "risk_contribution": r.points,
+            "severity": r.severity.value,
+            "mitre_technique": r.mitre_technique,
+            "rationale": r.rationale,
+        })
         if r.mitre_tactic and r.mitre_tactic not in tactics:
             tactics.append(r.mitre_tactic)
         if r.mitre_technique and r.mitre_technique not in techniques:
@@ -671,6 +680,7 @@ def calculate_risk(
         "requires_permission_review": requires_perm_review,
         "is_permitted": event.is_permitted,
         "matched_rules_count": len(matched_rules),
+        "rule_contributions": contributions,
         "target_classification": event.asset_classification,
         "failed_attempts": event.failed_attempt_count,
         "is_after_hours": event.is_after_hours,
@@ -678,6 +688,26 @@ def calculate_risk(
     })
 
     return event
+
+
+def get_rule_breakdown(event: SimulationEvent) -> List[Dict[str, object]]:
+    """Return an explainable per-rule risk contribution breakdown for a scored event."""
+    stored = event.evidence.get("rule_contributions")
+    if isinstance(stored, list) and stored:
+        return list(stored)
+    rows: List[Dict[str, object]] = []
+    for rid in event.matched_rule_ids:
+        r = RULES_CATALOG.get(rid)
+        if r:
+            rows.append({
+                "rule_id": r.rule_id,
+                "triggered_rule": r.name,
+                "risk_contribution": r.points,
+                "severity": r.severity.value,
+                "mitre_technique": r.mitre_technique,
+                "rationale": r.rationale,
+            })
+    return rows
 
 
 def risk_level_from_score(score: int) -> RiskLevel:

@@ -476,6 +476,52 @@ class InsiderThreatAgent(BaseSentinelAgent):
         self._record_handoff(state, [event], "DATA_EXFILTRATION_TELEMETRY")
         return [event]
 
+    def scenario_authorized_misuse(
+        self,
+        state: SimulationState,
+        actor_id: Optional[str] = None,
+        asset_id: Optional[str] = None,
+    ) -> List[SimulationEvent]:
+        """
+        Scenario: Authorized Insider Privilege Misuse.
+        Actor has valid RBAC permission (Financial Analyst accessing Finance Restricted projections),
+        but misuses legitimate access via off-hours bulk staging ahead of departure.
+        """
+        self.set_running(state.active_run_id)
+        actor = EMPLOYEES.get(actor_id or "EMP002")  # Bob Carver (Financial Analyst)
+        asset = ASSETS.get(asset_id or "ASSET-FIN-001")  # Restricted Q4 Financial Projections
+
+        event = SimulationEvent(
+            run_id=state.active_run_id,
+            correlation_id=state.current_correlation_id,
+            timestamp=_make_timestamp(2),
+            actor_id=actor.employee_id,
+            actor_name=actor.name,
+            actor_role=actor.role,
+            actor_dept=actor.department.value,
+            actor_profile_id="PROF-MAL-01",
+            is_contractor=actor.is_contractor,
+            action=ActionType.BULK_COPY,
+            asset_id=asset.asset_id,
+            asset_name=asset.name,
+            asset_classification=asset.classification.value,
+            asset_dept=asset.owning_department.value,
+            agent_source=AgentType.INSIDER_THREAT,
+            scenario_tag="authorized_misuse",
+            scenario_id="SCN-MISUSE-01",
+            is_permitted=actor.can_access_asset(asset),
+            hour_of_day=2,
+            is_after_hours=True,
+            failed_attempt_count=state.get_failed_attempts(actor.employee_id),
+            bytes_transferred_kb=28500.0,
+            evidence={
+                "scenario_title": "Authorized Access Privilege Misuse",
+                "scenario_tags": ["termination", "insider", "authorized-misuse"],
+            },
+        )
+        self._record_handoff(state, [event], "AUTHORIZED_MISUSE_TELEMETRY")
+        return [event]
+
     # ── Universal Catalog Scenario Executor (125+ Scenarios & Live Steps) ───
 
     def execute_scenario_spec(

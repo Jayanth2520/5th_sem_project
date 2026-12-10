@@ -1,28 +1,30 @@
-# 🛡️ SENTINEL: Multi-Agent Corporate Espionage & Security Simulator
+# SENTINEL — MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR
 
-> **College Presentation & Academic Capstone Project**  
-> *Deterministic, offline-first cybersecurity operations simulator featuring 6 cooperating software agents, ISC CPA threat actor modeling, observable handoffs, and real-time SOC telemetry.*
-
----
-
-## 📌 1. Project Abstract & Overview
-
-**SENTINEL** is an interactive, multi-agent cybersecurity operations center (SOC) simulator that models insider threat detection, behavioral telemetry analysis, and incident containment in a safe corporate sandbox.
-
-Unlike toy mockups or opaque black-box AI demos, SENTINEL uses **transparent, deterministic rule-based analysis** (clamped between 0 and 100), explicit MITRE ATT&CK mappings, and rigorous evaluation metrics.
-
-### Key Highlights
-- 🧠 **Explainable Scoring Engine**: Deterministic points-based evaluation. Every risk score is calculated from documented security rules with human-readable rationale and structured evidence keys.
-- 🤖 **6 Cooperating Software Agents**: Formal multi-agent lifecycle contracts (`IDLE`, `RUNNING`, `COMPLETED`, `FAILED`), state tracking, and an observable inter-agent handoff ledger.
-- 👤 **ISC CPA Threat Actor Taxonomy**: Fictional adversary profiles derived from the ISC CPA "Threat Agents in Cybersecurity" curriculum (Malicious Insider, Negligent Insider, External Cybercriminal, Espionage Operative, Legitimate Employee, Benign Exception).
-- 🎯 **9 Comprehensive Scenarios**: Covers routine business, negligent storage leaks, unauthorized access, repeated brute-force failures, off-hours timing anomalies, bulk staging, privilege escalation, multi-stage killchains, and benign overtime exceptions.
-- 📊 **Restrained Enterprise SOC Console**: Dark slate/charcoal CrowdStrike/Splunk aesthetic without cartoonish graphics or vibe-coding emojis.
-- 📈 **Simulation Evaluation Metrics**: Authentic calculation of Ground Truth Confusion Matrix (TP, TN, FP, FN), Simulation Precision, Recall, F1-Score, and False Positive Rate.
-- 🔌 **100% Offline & Free**: Pure Python architecture. Zero external AI API keys, zero cloud dependencies, and zero paid services.
+> **Institution:** Siddaganga Institute of Technology (SIT), Tumakuru · **Academic Year:** 2026–27  
+> *Lightweight, deterministic multi-agent cybersecurity simulation platform integrating scripted insider scenarios, explainable rule scoring, simulated incident response, multi-DBMS persistence, and reproducible evaluation.*
 
 ---
 
-## 🏗️ 2. Multi-Agent Architecture & Handoff Pipeline
+## 1. Project Abstract & Research Gap Closed
+
+Existing insider-threat research largely trains learned detectors on static synthetic logs (e.g., CERT), applies post-hoc explanations, or explores LLM/RL agents without closing the operational loop from detection to containment.
+
+**SENTINEL** integrates the complete operational security workflow in a browser-accessible Streamlit platform:
+`Event Generation → Security Analysis → Explainable Risk Scoring → Threat Classification → Incident Creation → Response Decision → Simulated Containment → Audit Logging → CSV / PDF Report Export`.
+
+### Key Capabilities
+- **Explainable Deterministic Rule Scoring**: Every score (`0–100`) records per-rule point contributions, descriptions, MITRE ATT&CK conceptual mappings, and policy rationale (`RULE-AUTH-01` .. `RULE-CORR-01`). Scores are **rule-based + statistical baselines**, not trained black-box ML.
+- **Role-Based Access Control & Authorized-Access Misuse**: Evaluates employee roles, department scopes, and `Public / Confidential / Restricted / Top Secret` clearances—including legitimate-permission misuse (`authorized_misuse`).
+- **Cooperating Scripted Agents**: Orchestrator, Employee Activity, Threat Actor Simulation, Security Analyst, Incident Response, and Audit / Reviewer agents communicating via observable handoffs.
+- **Core Benchmark + 50×15 = 750 Enterprise Scenario Explorer**: Preserves the core academic evaluation scenarios while providing visual, category-based accordion browsing across `50` main categories (`750` sub-scenarios) with `Attack Only`, `Defence Only`, and `Attack vs Defence` execution modes.
+- **Research Evaluation Module**: Seed-controlled reproducible experiments computing Binary (`TP/TN/FP/FN`, `Accuracy`, `Precision`, `Recall`, `F1`, `FPR`, `Detection Rate`) and 3-class (`Normal` / `Suspicious` / `Malicious`) metrics with run history comparison.
+- **Multi-DBMS Support**: Built-in SQLite (session-isolated ephemeral storage on Streamlit Community Cloud) plus optional PostgreSQL or MySQL/MariaDB persistence via Secrets.
+
+---
+
+## 2. System Architecture
+
+See [Architecture, Research & Technical Reference](docs/ARCHITECTURE_AND_RESEARCH.md) and [Streamlit Cloud & Multi-DBMS Deployment Guide](DEPLOYMENT.md).
 
 SENTINEL strictly decouples **Software Multi-Agents** (engineering software modules) from **Threat Actors** (fictional behavioral archetypes).
 
@@ -156,59 +158,52 @@ The dashboard will open automatically in your browser at `http://localhost:8501`
 
 ---
 
-## 🧪 7. Automated Test Suite (124/124 Tests Passing)
+## 🧪 7. Automated Verification & Launch
 
-SENTINEL includes an automated test suite verifying data integrity, rule scoring math, agent lifecycles, handoffs, scenario outputs, audit verdicts, and CSV serialization:
+```bash
+# Run full unit & integration test suite
+.venv/bin/python tests.py
 
-```powershell
-python tests.py
+# Launch Streamlit dashboard locally
+./run.sh
 ```
 
-### Verification Coverage
-- **1. Company Data Integrity**: RBAC permission checks, department boundaries, unique IDs.
-- **2–7. Scoring Engine Math**: Deterministic score bounds (0–100), severity thresholds, rule weights.
-- **8–9. Scenarios & Chains**: All 9 scenarios execute successfully and produce telemetry.
-- **10. Incident Response**: Playbook execution, before/after state snapshots.
-- **11. False Positive Protection**: Legitimate employee workdays produce zero false-positive containment.
-- **12. Full Demo Pipeline**: End-to-end multi-agent execution.
-- **13. RFC-4180 CSV Export**: Standard compliant serialization of events, incidents, and handoffs.
-- **14. Simulation Reset**: Safe state reset and restriction flag restoration.
-- **15. ISC CPA Threat Taxonomy**: Catalog coverage, motivation, and capability models.
-- **16. Multi-Agent Lifecycle**: Observable handoff tracking (`HND-XXXX`, correlation IDs).
-- **17. Advanced Scenarios**: Negligent spill, multi-stage killchains, benign exceptions.
-- **18. Reviewer Quality Verification**: Independent audit verdicts and notes.
-- **19. Simulation Evaluation Metrics**: Calculation of Precision, Recall, F1, and FPR.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for Streamlit Community Cloud (`app.py`, `requirements.txt`, PostgreSQL/MySQL secrets, and browser-only cross-device access).
 
 ---
 
 ## 📁 8. Repository Structure
 
 ```text
-SENTINEL/
-├── app.py                      # Enterprise Dark SOC Dashboard (Streamlit + Plotly)
-├── orchestrator.py             # SentinelOrchestrator coordinating all 6 agents
-├── requirements.txt            # Dependency specifications (streamlit, plotly, pandas)
-├── tests.py                    # Automated test suite (124 test assertions)
-├── run_sentinel.bat            # Windows Command Prompt one-click launcher
-├── start.ps1                   # Windows PowerShell launcher (WDAC compliant)
-├── README.md                   # System documentation & architectural reference
-├── presentation_script.md      # 3-minute presentation script & Viva defense guide
-│
-├── simulation/                 # Simulation domain logic & state
-│   ├── company_data.py         # Fictional enterprise model (Employees, Assets, Clearances)
-│   ├── event_model.py          # Standardized schemas (SimulationEvent, Incident, Handoffs)
-│   ├── scoring_engine.py       # Deterministic rule catalog & sequence scoring engine
-│   ├── state_manager.py        # In-memory shared state & telemetry counters
-│   ├── threat_profiles.py      # ISC CPA threat actor taxonomy catalog
-│   └── audit_engine.py         # Ground truth evaluation metrics engine (Precision, Recall, F1)
-│
-└── agents/                     # Software agent implementations
-    ├── base_agent.py           # Abstract BaseSentinelAgent contract & lifecycle
-    ├── employee_agent.py       # Agent 1: Normal authorized employee activities
-    ├── insider_threat_agent.py # Agent 2: Fictional threat scenario generator
-    ├── security_analyst_agent.py # Agent 3: Rule-based risk analysis agent
-    ├── incident_response_agent.py# Agent 4: Playbook containment & state snapshots
-    └── audit_reviewer_agent.py # Agent 5: Independent reviewer & FP assurance agent
+SENTINEL_v3/
+├── app.py                              # Multi-page Streamlit application (12 workspace pages)
+├── ui_components.py                    # Reusable Plotly charts, cached RBAC/rule tables & badges
+├── orchestrator.py                     # Coordinated multi-agent workflow orchestrator
+├── requirements.txt                    # Streamlit, Plotly, Pandas, psycopg2-binary, PyMySQL
+├── tests.py                            # Automated regression & verification test suite
+├── run.sh                              # Ubuntu launcher
+├── README.md                           # Project overview
+├── DEPLOYMENT.md                       # Streamlit Cloud & multi-DBMS persistence guide
+├── docs/
+│   └── ARCHITECTURE_AND_RESEARCH.md    # Research alignment, rules math & agent specs
+├── simulation/
+│   ├── company_data.py                 # Synthetic employees, roles & asset sensitivity tiers
+│   ├── event_model.py                  # Telemetry, incident & handoff dataclasses
+│   ├── scoring_engine.py               # Explainable deterministic rule engine & contributions
+│   ├── algorithms.py                   # Online Welford, EWMA, Bayesian & blast-radius baselines
+│   ├── security_defenses.py            # 13 Zero-Trust / RBAC / DLP / Auth / Injection controls
+│   ├── enterprise_catalog.py           # 50 main categories x 15 sub-scenarios = 750 catalog
+│   ├── scenario_engine.py              # 3-mode runner, controlled batch engine, CSV/MD/PDF export
+│   ├── audit_engine.py                 # Reproducible evaluation metrics (Binary & 3-class)
+│   ├── database.py                     # Multi-DBMS layer (PostgreSQL / MySQL / SQLite)
+│   └── state_manager.py                # Session simulation state & synchronization
+└── agents/
+    ├── base_agent.py                   # Shared agent lifecycle & handoff contract
+    ├── employee_agent.py               # Normal workday RBAC telemetry generator
+    ├── insider_threat_agent.py         # Scripted insider, misuse & breach scenarios
+    ├── security_analyst_agent.py       # Scoring, correlation & triage routing agent
+    ├── incident_response_agent.py      # Playbook execution & permit/approval containment
+    └── audit_reviewer_agent.py         # Audit verification & proportionality checks
 ```
 
 ---
