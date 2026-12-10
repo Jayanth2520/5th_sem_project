@@ -41,7 +41,7 @@ RULES_CATALOG: Dict[str, SecurityRuleDefinition] = {
     "RULE-AUTH-01": SecurityRuleDefinition(
         rule_id="RULE-AUTH-01",
         name="RBAC Permission Breach",
-        points=40,
+        points=45,
         severity=RiskLevel.HIGH,
         description="Actor attempted access to an asset outside their authorized department or clearance tier.",
         mitre_tactic="Initial Access / Privilege Escalation",
@@ -168,6 +168,236 @@ RULES_CATALOG: Dict[str, SecurityRuleDefinition] = {
         mitre_technique="T1078, T1530, T1048",
         rationale="Combined low/medium signals in sequence elevate risk to coordinated attack pattern.",
     ),
+    "RULE-PRIV-01": SecurityRuleDefinition(
+        rule_id="RULE-PRIV-01",
+        name="Elevated Privilege Request",
+        points=20,
+        severity=RiskLevel.MEDIUM,
+        description="Actor requested elevated role or cross-department access outside baseline duty.",
+        mitre_tactic="Privilege Escalation",
+        mitre_technique="T1548 (Abuse Elevation Control Mechanism)",
+        rationale="Unsolicited privilege requests often precede lateral traversal or containment evasion.",
+    ),
+    "RULE-WRITE-01": SecurityRuleDefinition(
+        rule_id="RULE-WRITE-01",
+        name="Sensitive Configuration / Policy Write",
+        points=20,
+        severity=RiskLevel.MEDIUM,
+        description="Modification attempt targeting security controls, policies, or production records.",
+        mitre_tactic="Defense Evasion",
+        mitre_technique="T1562 (Impair Defenses)",
+        rationale="Direct writes to sensitive security or production targets carry high integrity risk.",
+    ),
+    "RULE-TAMPER-01": SecurityRuleDefinition(
+        rule_id="RULE-TAMPER-01",
+        name="Security Control / Audit Trail Tampering",
+        points=40,
+        severity=RiskLevel.CRITICAL,
+        description="Attempt to alter security policy handbooks, audit logs, or defense configurations.",
+        mitre_tactic="Defense Evasion",
+        mitre_technique="T1070 (Indicator Removal)",
+        rationale="Tampering with audit logs or security policy indicates active evasion of SOC visibility.",
+    ),
+    "RULE-CRED-01": SecurityRuleDefinition(
+        rule_id="RULE-CRED-01",
+        name="Credential Exposure / Secret Misuse",
+        points=30,
+        severity=RiskLevel.HIGH,
+        description="Plaintext credentials exposed in shared documents or misused across environment tiers.",
+        mitre_tactic="Credential Access",
+        mitre_technique="T1552 (Unsecured Credentials)",
+        rationale="Exposed production secrets create immediate account-takeover and lateral-movement risk.",
+    ),
+    "RULE-DLP-01": SecurityRuleDefinition(
+        rule_id="RULE-DLP-01",
+        name="External DLP Policy Violation",
+        points=35,
+        severity=RiskLevel.HIGH,
+        description="Unauthorized transfer to personal email, external consultant, or unsanctioned cloud channel.",
+        mitre_tactic="Exfiltration",
+        mitre_technique="T1048 (Exfiltration Over Alternative Protocol)",
+        rationale="Bypassing approved file-sharing governance exposes regulated financial and security data.",
+    ),
+    "RULE-RESTR-01": SecurityRuleDefinition(
+        rule_id="RULE-RESTR-01",
+        name="Containment Evasion by Restricted Actor",
+        points=45,
+        severity=RiskLevel.CRITICAL,
+        description="Actor with active containment restriction attempted access or privilege restoration.",
+        mitre_tactic="Defense Evasion",
+        mitre_technique="T1562 (Impair Defenses)",
+        rationale="Active evasion of incident containment requires immediate escalation and lockout.",
+    ),
+    "RULE-DEVICE-01": SecurityRuleDefinition(
+        rule_id="RULE-DEVICE-01",
+        name="Unmanaged / Shadow IT Device Access",
+        points=25,
+        severity=RiskLevel.MEDIUM,
+        description="Confidential asset accessed from an unmanaged or personal BYOD endpoint.",
+        mitre_tactic="Initial Access",
+        mitre_technique="T1200 (Hardware Additions)",
+        rationale="Unmanaged endpoints lack corporate EDR, DLP hooks, and disk encryption attestation.",
+    ),
+    "RULE-ORPHAN-01": SecurityRuleDefinition(
+        rule_id="RULE-ORPHAN-01",
+        name="Orphaned / Expired Account Activity",
+        points=35,
+        severity=RiskLevel.HIGH,
+        description="Dormant or expired contractor credential authenticated past contract end date.",
+        mitre_tactic="Initial Access",
+        mitre_technique="T1078 (Valid Accounts)",
+        rationale="Active sessions on de-provisioned identities indicate stale IAM controls or compromise.",
+    ),
+    "RULE-SHARED-01": SecurityRuleDefinition(
+        rule_id="RULE-SHARED-01",
+        name="Concurrent Shared Credential Usage",
+        points=35,
+        severity=RiskLevel.HIGH,
+        description="Simultaneous logins detected from divergent network context windows.",
+        mitre_tactic="Credential Access",
+        mitre_technique="T1552 (Unsecured Credentials)",
+        rationale="Credential sharing breaks non-repudiation and masks true operator attribution.",
+    ),
+    "RULE-CLASS-01": SecurityRuleDefinition(
+        rule_id="RULE-CLASS-01",
+        name="Unauthorized Classification Downgrade",
+        points=35,
+        severity=RiskLevel.HIGH,
+        description="Attempt to downgrade an asset security classification tier without executive sign-off.",
+        mitre_tactic="Defense Evasion",
+        mitre_technique="T1562 (Impair Defenses)",
+        rationale="Lowering asset classification can bypass DLP and Top-Secret alerting policies.",
+    ),
+    "RULE-ENV-01": SecurityRuleDefinition(
+        rule_id="RULE-ENV-01",
+        name="Production-to-Test Boundary Crossing",
+        points=20,
+        severity=RiskLevel.MEDIUM,
+        description="Production credentials or sensitive records copied into non-production environment.",
+        mitre_tactic="Credential Access",
+        mitre_technique="T1552 (Unsecured Credentials)",
+        rationale="Test environments have weaker isolation and broader developer visibility.",
+    ),
+    "RULE-BULK-01": SecurityRuleDefinition(
+        rule_id="RULE-BULK-01",
+        name="Termination-Period Mass Collection",
+        points=35,
+        severity=RiskLevel.HIGH,
+        description="Large-scale repository export during notice/termination window.",
+        mitre_tactic="Collection",
+        mitre_technique="T1560 (Archive Collected Data)",
+        rationale="Departing personnel copying source repositories represents acute IP theft risk.",
+    ),
+    "RULE-CONT-01": SecurityRuleDefinition(
+        rule_id="RULE-CONT-01",
+        name="Third-Party Contractor Policy Breach",
+        points=20,
+        severity=RiskLevel.HIGH,
+        description="External vendor or contractor exceeded approved operational boundary.",
+        mitre_tactic="Initial Access",
+        mitre_technique="T1078.004 (Cloud/Contractor Accounts)",
+        rationale="Contractor identities require strict scoping to contracted engagements.",
+    ),
+    "RULE-DES-01": SecurityRuleDefinition(
+        rule_id="RULE-DES-01",
+        name="Destructive Integrity Impact",
+        points=20,
+        severity=RiskLevel.HIGH,
+        description="Unauthorized destruction or wipe of protected records.",
+        mitre_tactic="Impact",
+        mitre_technique="T1485 (Data Destruction)",
+        rationale="Indicates sabotage or ransomware-style anti-forensic impact.",
+    ),
+    "RULE-FAIL-01": SecurityRuleDefinition(
+        rule_id="RULE-FAIL-01",
+        name="Authentication Failure Spike",
+        points=15,
+        severity=RiskLevel.MEDIUM,
+        description="Repeated denied authentication or access probes.",
+        mitre_tactic="Credential Access",
+        mitre_technique="T1110 (Brute Force)",
+        rationale="Suggests password guessing or automated access enumeration.",
+    ),
+    "RULE-FREQ-01": SecurityRuleDefinition(
+        rule_id="RULE-FREQ-01",
+        name="High-Frequency Automated Access",
+        points=20,
+        severity=RiskLevel.MEDIUM,
+        description="Abnormally rapid bursts of queries or file reads.",
+        mitre_tactic="Collection",
+        mitre_technique="T1119 (Automated Collection)",
+        rationale="Exceeds human browsing cadence; typical of scripted scraping.",
+    ),
+    "RULE-PII-01": SecurityRuleDefinition(
+        rule_id="RULE-PII-01",
+        name="Regulated PII Record Exposure",
+        points=25,
+        severity=RiskLevel.HIGH,
+        description="Access or staging involving employee compensation or regulated PII.",
+        mitre_tactic="Collection",
+        mitre_technique="T1530 (Data from Cloud Storage)",
+        rationale="Creates immediate GDPR/CCPA and HR privacy compliance exposure.",
+    ),
+    "RULE-PRINT-01": SecurityRuleDefinition(
+        rule_id="RULE-PRINT-01",
+        name="Sensitive Physical Print Spool",
+        points=15,
+        severity=RiskLevel.MEDIUM,
+        description="Physical print job targeting restricted corporate documents.",
+        mitre_tactic="Exfiltration",
+        mitre_technique="T1052 (Exfiltration Over Physical Medium)",
+        rationale="Circumvents digital outbound network DLP inspection.",
+    ),
+    "RULE-REPEAT-01": SecurityRuleDefinition(
+        rule_id="RULE-REPEAT-01",
+        name="Sustained Boundary Probing",
+        points=15,
+        severity=RiskLevel.MEDIUM,
+        description="Repeated unauthorized probes across restricted targets.",
+        mitre_tactic="Credential Access",
+        mitre_technique="T1110 (Brute Force)",
+        rationale="Indicates persistent adversary probing rather than a single misclick.",
+    ),
+    "RULE-RET-01": SecurityRuleDefinition(
+        rule_id="RULE-RET-01",
+        name="Retaliatory Sabotage Indicator",
+        points=25,
+        severity=RiskLevel.HIGH,
+        description="Destructive action aligned with insider grievance or retaliation context.",
+        mitre_tactic="Impact",
+        mitre_technique="T1485 (Data Destruction)",
+        rationale="High likelihood of intentional data destruction.",
+    ),
+    "RULE-SCAN-01": SecurityRuleDefinition(
+        rule_id="RULE-SCAN-01",
+        name="Systematic Discovery Scan",
+        points=15,
+        severity=RiskLevel.MEDIUM,
+        description="Automated file share or permission enumeration.",
+        mitre_tactic="Discovery",
+        mitre_technique="T1083 (File and Directory Discovery)",
+        rationale="Prepares target lists ahead of privilege escalation or collection.",
+    ),
+    "RULE-STG-01": SecurityRuleDefinition(
+        rule_id="RULE-STG-01",
+        name="Local Archive Staging",
+        points=20,
+        severity=RiskLevel.MEDIUM,
+        description="Sensitive records staged locally prior to potential transfer.",
+        mitre_tactic="Collection",
+        mitre_technique="T1074 (Data Staged)",
+        rationale="Intermediate staging frequently precedes external exfiltration.",
+    ),
+    "RULE-XFR-01": SecurityRuleDefinition(
+        rule_id="RULE-XFR-01",
+        name="External Network Data Transfer",
+        points=20,
+        severity=RiskLevel.HIGH,
+        description="Outbound network transmission of internal records.",
+        mitre_tactic="Exfiltration",
+        mitre_technique="T1048 (Exfiltration Over Alternative Protocol)",
+        rationale="Direct movement of company files across perimeter boundaries.",
+    ),
 }
 
 # Rule weight shortcuts for backward compatibility
@@ -186,8 +416,10 @@ RULE_SCAN_DIRECTORY = RULES_CATALOG["RULE-RECON-01"].points
 
 # Scoring thresholds
 THRESHOLD_CRITICAL = 75
+THRESHOLD_HARD_BLOCK = 60
 THRESHOLD_HIGH = 50
-THRESHOLD_MEDIUM = 25
+THRESHOLD_MEDIUM = 30
+THRESHOLD_ZERO_TRUST_HOLD = 30
 
 BUSINESS_HOUR_START = 9
 BUSINESS_HOUR_END = 18
@@ -348,11 +580,44 @@ def calculate_risk(
             f"(+{RULES_CATALOG['RULE-CORR-01'].points} pts)."
         )
 
+    # ── Rule 13: Contextual DLP, Tamper, Credential & Policy Threat Rules ──────
+    if event.actor_profile_id not in ("PROF-LEG-01", "PROF-BEN-01"):
+        tags = {str(t).lower() for t in event.evidence.get("scenario_tags", [])}
+
+        if event.action == ActionType.PERMISSION_REQUEST:
+            _trigger("RULE-PRIV-01")
+        if "termination" in tags and event.action in (ActionType.BULK_COPY, ActionType.STAGING, ActionType.COPY):
+            _trigger("RULE-BULK-01")
+        if ("tamper" in tags or "audit-trail" in tags) and event.action in (ActionType.WRITE, ActionType.DELETE, ActionType.ACCESS_ATTEMPT):
+            _trigger("RULE-TAMPER-01")
+        elif event.action == ActionType.WRITE and (
+            event.asset_id in ("ASSET-SEC-001", "ASSET-SEC-002") or "credentials" in tags
+        ):
+            _trigger("RULE-WRITE-01")
+        if "credentials" in tags or "exposure" in tags:
+            _trigger("RULE-CRED-01")
+        if "environment" in tags:
+            _trigger("RULE-ENV-01")
+        if event.action == ActionType.TRANSFER and (
+            "dlp" in tags or "personal-account" in tags or "unauthorized-share" in tags
+        ):
+            _trigger("RULE-DLP-01")
+        if "restricted" in tags and "evasion" in tags:
+            _trigger("RULE-RESTR-01")
+        if "shadow-it" in tags or "byod" in tags:
+            _trigger("RULE-DEVICE-01")
+        if "orphaned-account" in tags:
+            _trigger("RULE-ORPHAN-01")
+        if "shared-credentials" in tags or "concurrent-sessions" in tags:
+            _trigger("RULE-SHARED-01")
+        if "classification" in tags and "evasion" in tags:
+            _trigger("RULE-CLASS-01")
+
     # ── Clamp score to 0–100 ─────────────────────────────────────────────────
     score = min(score, 100)
     event.risk_score = score
 
-    # ── Assign risk level ─────────────────────────────────────────────────────
+    # ── Assign risk level & decision (<30 hold/issue, 30-60 flag, >60 block) ─
     if score >= THRESHOLD_CRITICAL:
         event.risk_level = RiskLevel.CRITICAL
     elif score >= THRESHOLD_HIGH:
@@ -362,18 +627,36 @@ def calculate_risk(
     else:
         event.risk_level = RiskLevel.LOW
 
-    # ── Assign decision ───────────────────────────────────────────────────────
-    if score >= THRESHOLD_HIGH:
+    if score > THRESHOLD_HARD_BLOCK:
         event.decision = Decision.BLOCKED
-    elif score >= THRESHOLD_MEDIUM:
+        risk_band = "ABOVE_60_BLOCKED"
+        requires_perm_review = False
+        reasons.append(
+            f"[Policy-HardBlock >60] Risk score {score}/100 exceeds 60 — "
+            "access is blocked immediately and containment incident raised."
+        )
+    elif score >= THRESHOLD_ZERO_TRUST_HOLD:
         event.decision = Decision.FLAGGED
+        risk_band = "30_TO_60_FLAGGED"
+        requires_perm_review = False
+        reasons.append(
+            f"[Policy-Monitor 30-60] Risk score {score}/100 is between 30 and 60 — "
+            "access flagged for SOC monitoring."
+        )
     else:
-        event.decision = Decision.ALLOWED
+        event.decision = Decision.BLOCKED
+        risk_band = "BELOW_30_ZERO_TRUST_HOLD"
+        requires_perm_review = True
+        reasons.append(
+            f"[Zero-Trust Hold <30] Risk score {score}/100 is below 30 — "
+            "blocked pending permission issue: should this access be permitted or not?"
+        )
 
     # ── Add clean reason if no violations ───────────────────────────────────
-    if not reasons:
-        reasons.append(
-            "[Rule-Clean] No policy violations detected. Access within authorized role parameters."
+    if not matched_rules:
+        reasons.insert(
+            0,
+            "[Rule-Clean] No direct rule violations detected; Zero-Trust review policy evaluated.",
         )
 
     event.reasons = reasons
@@ -384,6 +667,8 @@ def calculate_risk(
     # Populate structured evidence dictionary (preserving upstream scenario context)
     event.evidence.update({
         "score": score,
+        "risk_band": risk_band,
+        "requires_permission_review": requires_perm_review,
         "is_permitted": event.is_permitted,
         "matched_rules_count": len(matched_rules),
         "target_classification": event.asset_classification,

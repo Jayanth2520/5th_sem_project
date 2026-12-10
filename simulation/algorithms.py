@@ -187,7 +187,7 @@ class ActorBehavioralProfile:
         """Update Welford online mean/variance and return Z-score for current value."""
         # Compute Z-score against historical baseline BEFORE folding current extreme spike
         if self.event_count >= 2:
-            variance = self.m2_risk / (self.event_count - 1)
+            variance = max(0.0, self.m2_risk / (self.event_count - 1))
             std = max(math.sqrt(variance), 8.0)
             z_score = (value - self.mean_risk) / std
         else:
@@ -198,7 +198,7 @@ class ActorBehavioralProfile:
         delta = value - self.mean_risk
         self.mean_risk += delta / self.event_count
         delta2 = value - self.mean_risk
-        self.m2_risk += delta * delta2
+        self.m2_risk = max(0.0, self.m2_risk + delta * delta2)
 
         alpha = 0.35
         self.ewma_risk = alpha * value + (1.0 - alpha) * self.ewma_risk
@@ -207,7 +207,7 @@ class ActorBehavioralProfile:
     def update_welford_bytes(self, bytes_kb: float) -> float:
         """Update volume baseline and return payload volume Z-score."""
         if self.event_count >= 3:
-            variance = self.m2_bytes_kb / (self.event_count - 1)
+            variance = max(0.0, self.m2_bytes_kb / (self.event_count - 1))
             std = max(math.sqrt(variance), 250.0)
             z_vol = (bytes_kb - self.mean_bytes_kb) / std
         else:
@@ -217,7 +217,7 @@ class ActorBehavioralProfile:
         delta = bytes_kb - self.mean_bytes_kb
         self.mean_bytes_kb += delta / n
         delta2 = bytes_kb - self.mean_bytes_kb
-        self.m2_bytes_kb += delta * delta2
+        self.m2_bytes_kb = max(0.0, self.m2_bytes_kb + delta * delta2)
 
         alpha = 0.30
         self.ewma_bytes_kb = alpha * bytes_kb + (1.0 - alpha) * self.ewma_bytes_kb

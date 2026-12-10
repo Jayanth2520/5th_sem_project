@@ -1,10 +1,69 @@
 [server]
-headless = true
+headless = false
 enableCORS = false
 
 [theme]
 base = "dark"
-backgroundColor = "#0B0F19"
+primaryColor = "#2563EB"
+backgroundColor = "#0B1120"
 secondaryBackgroundColor = "#111827"
+codeBackgroundColor = "#0F172A"
+textColor = "#F1F5F9"
+codeTextColor = "#CBD5E1"
+linkColor = "#60A5FA"
+borderColor = "#1E293B"
+showWidgetBorder = true
+showSidebarBorder = true
+baseRadius = "8px"
+buttonRadius = "8px"
+paddingTop = "1.1rem"
+paddingBottom = "2rem"
+
+# Modern AI + Enterprise SaaS Typography
+font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseFontSize = 14
+baseFontWeight = 400
+codeFontSize = "0.85rem"
+headingFontSizes = ["28px", "22px", "18px", "16px", "14px", "12px"]
+headingFontWeights = [700, 600, 600, 600, 500, 500]
+metricValueFontSize = "2rem"
+metricValueFontWeight = 700
+linkUnderline = false
+
+# CyFocus Cybersecurity Severity Palette
+redColor = "#EF4444"
+orangeColor = "#F97316"
+yellowColor = "#F59E0B"
+greenColor = "#10B981"
+blueColor = "#38BDF8"
+violetColor = "#818CF8"
+grayColor = "#94A3B8"
+
+chartCategoricalColors = [
+    "#38BDF8",
+    "#818CF8",
+    "#10B981",
+    "#F59E0B",
+    "#F97316",
+    "#EF4444",
+    "#A855F7",
+    "#94A3B8",
+]
+
+dataframeBorderColor = "#1E293B"
+dataframeHeaderBackgroundColor = "#1E293B"
+dataframeHeaderTextColor = "#F8FAFC"
+
+[theme.sidebar]
+backgroundColor = "#0F172A"
+secondaryBackgroundColor = "#1E293B"
+codeBackgroundColor = "#1E293B"
+codeTextColor = "#F1F5F9"
 textColor = "#E2E8F0"
-primaryColor = "#38BDF8"
+linkColor = "#60A5FA"
+borderColor = "#334155"
+primaryColor = "#2563EB"
+paddingTop = "0.75rem"
+paddingBottom = "1.25rem"

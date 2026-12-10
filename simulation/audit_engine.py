@@ -112,3 +112,56 @@ def compute_simulation_metrics(
         false_positive_rate=round(fpr, 4),
         audit_verdicts=verdicts,
     )
+
+
+def compute_threshold_sensitivity(
+    events: List[SimulationEvent],
+    score_threshold: int = 50,
+    bayesian_threshold: float = 0.70,
+    fusion_mode: str = "Either",
+) -> SimulationMetrics:
+    """
+    Evaluate hypothetical detection performance under custom risk-score and
+    Bayesian posterior thresholds without mutating simulation state.
+    """
+    tp = tn = fp = fn = 0
+    for event in events:
+        is_gt_threat = (
+            event.actor_profile_id not in ("PROF-LEG-01", "PROF-BEN-01")
+            or not event.is_permitted
+        )
+        score_hit = event.risk_score >= score_threshold
+        bayes_hit = event.bayesian_posterior >= bayesian_threshold
+        if fusion_mode == "Rule Score Only":
+            pred_threat = score_hit
+        elif fusion_mode == "Bayesian Only":
+            pred_threat = bayes_hit
+        elif fusion_mode == "Both (Strict)":
+            pred_threat = score_hit and bayes_hit
+        else:
+            pred_threat = score_hit or bayes_hit
+
+        if is_gt_threat and pred_threat:
+            tp += 1
+        elif not is_gt_threat and not pred_threat:
+            tn += 1
+        elif not is_gt_threat and pred_threat:
+            fp += 1
+        else:
+            fn += 1
+
+    precision = (tp / (tp + fp)) if (tp + fp) > 0 else 1.0
+    recall = (tp / (tp + fn)) if (tp + fn) > 0 else 1.0
+    f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
+    fpr = (fp / (fp + tn)) if (fp + tn) > 0 else 0.0
+    return SimulationMetrics(
+        total_events=len(events),
+        true_positives=tp,
+        true_negatives=tn,
+        false_positives=fp,
+        false_negatives=fn,
+        precision=round(precision, 4),
+        recall=round(recall, 4),
+        f1_score=round(f1, 4),
+        false_positive_rate=round(fpr, 4),
+    )

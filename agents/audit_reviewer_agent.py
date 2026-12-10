@@ -68,7 +68,10 @@ class AuditReviewerAgent(BaseSentinelAgent):
                 notes.append("Warning: Triggering event has empty rule ID list.")
 
             # Check 2: False-positive risk on benign profile or FP benchmark scenario
-            if (
+            if incident.containment_status == "PERMIT_REVIEW_REQUIRED":
+                verdict = "PERMISSION_REVIEW_PENDING"
+                notes.append("Zero-Trust <30 block raised permission issue: awaiting operator decision to permit or keep blocked.")
+            elif (
                 triggering_event.actor_profile_id == "PROF-BEN-01"
                 or triggering_event.scenario_tag in ("after_hours_access", "benign_exception")
                 or is_fp_scenario

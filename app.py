@@ -1,1318 +1,1532 @@
 """
-SENTINEL: Multi-Agent Cyber Defense & Insider Threat Telemetry Console
-Streamlit SOC Operations Dashboard  -  app.py
-Production-grade Dark SOC Console | Deterministic Rule-Based Engine | Offline & Self-Contained
+SENTINEL: MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR
+Enterprise Blended SOC & Scenario-Driven Simulation Platform - app.py
 """
 
-import csv
 from datetime import datetime
-import io
-import json
 from pathlib import Path
-import random
+import re
+import subprocess
 import sys
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Set
 
-# Ensure SENTINEL root directory is in sys.path regardless of execution working directory
 _SENTINEL_ROOT = str(Path(__file__).resolve().parent)
 if _SENTINEL_ROOT not in sys.path:
     sys.path.insert(0, _SENTINEL_ROOT)
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from orchestrator import SentinelOrchestrator
-from simulation.company_data import ASSETS, EMPLOYEES, Department
-from simulation.event_model import ContainmentStatus, Decision, RiskLevel
-from simulation.scoring_engine import RULES_CATALOG
-from simulation.state_manager import SimulationState
-from simulation.threat_profiles import THREAT_ACTOR_PROFILES, ThreatActorCategory
+from simulation.audit_engine import compute_threshold_sensitivity
+from simulation.company_data import EMPLOYEES
+from simulation.database import ALLOWED_TABLES, SentinelDatabase
+from simulation.enterprise_catalog import (
+    DOMAINS,
+    MAIN_SCENARIOS,
+    SUB_SCENARIOS,
+    TOTAL_MAIN_SCENARIOS,
+    TOTAL_SUB_SCENARIOS,
+)
+from simulation.scenario_engine import (
+    SIMULATION_MODES,
+    bulk_report_to_markdown,
+    bulk_report_to_pdf_bytes,
+    cancel_pending_in_session,
+    create_bulk_session,
+    finalize_bulk_report,
+    reports_to_csv_bytes,
+    retry_failed_in_session,
+    run_sub_scenario,
+    single_report_to_pdf_bytes,
+    step_bulk_session,
+)
 from simulation.scenarios_library import (
     SCENARIO_CATALOG,
     ScenarioCategory,
-    DifficultyLevel,
-    get_scenario_summary,
-    get_scenarios_by_category,
-    get_false_positives,
     TOTAL_SCENARIOS,
 )
+from simulation.security_defenses import AGENT_PROFILES
+from simulation.state_manager import SimulationState
+from ui_components import (
+    OFFICIAL_PROJECT_TITLE,
+    PAGE_ICONS,
+    PAGES,
+    RISK_COLORS,
+    SEVERITY_BADGE_COLORS,
+    build_access_graph_figure,
+    build_agent_comm_graph,
+    build_event_timeline_figure,
+    render_insight,
+    risk_band_label,
+    severity_badge_markup,
+    short_decision,
+)
 
-# ── Page configuration ────────────────────────────────────────────────────────
+
 st.set_page_config(
-    page_title="SENTINEL // Cyber Defense & Insider Threat Console",
-    page_icon="🛡️",
+    page_title="SENTINEL | Multi-Agent AI Security Simulator",
+    page_icon=":material/shield:",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# ── High-Density SOC Theme CSS (CrowdStrike / Splunk / Cortex XDR Aesthetic) ────
-st.markdown(
-    """
-    <style>
-    /* ─── Global Background & Core Palette ─── */
-    .stApp {
-        background-color: #0B0F19;
-        color: #E2E8F0;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-    }
-    
-    /* ─── Console Top Bar ─── */
-    .soc-header {
-        background: linear-gradient(180deg, #111827 0%, #0F172A 100%);
-        border: 1px solid #1F2937;
-        border-radius: 8px;
-        padding: 16px 24px;
-        margin-bottom: 20px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    }
-    .soc-title-area {
-        display: flex;
-        flex-direction: column;
-    }
-    .soc-title {
-        font-size: 1.6rem;
-        font-weight: 800;
-        letter-spacing: 1.5px;
-        color: #F8FAFC;
-        margin: 0;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-    .soc-subtitle {
-        color: #94A3B8;
-        font-size: 0.85rem;
-        margin-top: 4px;
-        letter-spacing: 0.5px;
-    }
-    .soc-badges {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-    }
-    .soc-pill {
-        background: #1E293B;
-        color: #38BDF8;
-        border: 1px solid #334155;
-        border-radius: 4px;
-        padding: 4px 10px;
-        font-size: 0.72rem;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-weight: 600;
-        letter-spacing: 0.8px;
-    }
-    .soc-pill.active {
-        background: rgba(16, 185, 129, 0.12);
-        color: #34D399;
-        border-color: rgba(16, 185, 129, 0.3);
-    }
-    
-    /* ─── High-Density Metric KPI Cards ─── */
-    .kpi-grid {
-        display: grid;
-        grid-template-columns: repeat(6, 1fr);
-        gap: 12px;
-        margin-bottom: 20px;
-    }
-    .kpi-card {
-        background: #111827;
-        border: 1px solid #1F2937;
-        border-radius: 6px;
-        padding: 14px 12px;
-        text-align: center;
-        border-top: 3px solid #3B82F6;
-        transition: border-color 0.15s ease;
-    }
-    .kpi-card:hover {
-        border-color: #38BDF8;
-    }
-    .kpi-value {
-        font-size: 1.85rem;
-        font-weight: 800;
-        margin: 0;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        letter-spacing: -0.5px;
-    }
-    .kpi-label {
-        font-size: 0.7rem;
-        color: #94A3B8;
-        margin-top: 4px;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        font-weight: 600;
-    }
-    
-    /* ─── Section Header ─── */
-    .soc-section-title {
-        font-size: 0.92rem;
-        font-weight: 700;
-        color: #38BDF8;
-        text-transform: uppercase;
-        letter-spacing: 1.2px;
-        margin: 16px 0 10px 0;
-        padding-bottom: 6px;
-        border-bottom: 1px solid #1F2937;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    
-    /* ─── Cyber Dark Data Table ─── */
-    .cyber-table-container {
-        overflow-x: auto;
-        border: 1px solid #1F2937;
-        border-radius: 6px;
-        background: #111827;
-        margin-bottom: 16px;
-        max-height: 420px;
-        overflow-y: auto;
-    }
-    .cyber-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.8rem;
-        color: #E2E8F0;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-    .cyber-table th {
-        background: #1E293B;
-        color: #38BDF8;
-        padding: 10px 12px;
-        text-align: left;
-        font-weight: 700;
-        letter-spacing: 0.6px;
-        border-bottom: 1px solid #334155;
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        font-size: 0.75rem;
-    }
-    .cyber-table td {
-        padding: 8px 12px;
-        border-bottom: 1px solid #1E293B;
-        white-space: nowrap;
-        font-size: 0.78rem;
-    }
-    .cyber-table tr:hover {
-        background: #1A2234;
-    }
-    
-    /* ─── High-Contrast Severity Badges ─── */
-    .badge {
-        display: inline-block;
-        padding: 2px 7px;
-        border-radius: 4px;
-        font-size: 0.7rem;
-        font-weight: 700;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        letter-spacing: 0.5px;
-    }
-    .badge-critical { background: rgba(239, 68, 68, 0.2); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.5); }
-    .badge-high     { background: rgba(249, 115, 22, 0.2); color: #FB923C; border: 1px solid rgba(249, 115, 22, 0.5); }
-    .badge-medium   { background: rgba(245, 158, 11, 0.2); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.5); }
-    .badge-low      { background: rgba(16, 185, 129, 0.2); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.5); }
-    
-    .badge-blocked  { background: rgba(239, 68, 68, 0.2); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.4); }
-    .badge-flagged  { background: rgba(245, 158, 11, 0.2); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.4); }
-    .badge-allowed  { background: rgba(16, 185, 129, 0.15); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.4); }
-    
-    /* ─── Incident Dossier Card ─── */
-    .incident-panel {
-        background: #111827;
-        border: 1px solid #1F2937;
-        border-left: 4px solid #EF4444;
-        border-radius: 6px;
-        padding: 14px 16px;
-        margin-bottom: 12px;
-    }
-    .incident-panel.high { border-left-color: #F97316; }
-    .incident-panel.critical { border-left-color: #EF4444; }
-    
-    /* ─── Agent Dossier Card ─── */
-    .agent-card {
-        background: #111827;
-        border: 1px solid #1F2937;
-        border-radius: 6px;
-        padding: 14px;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-    }
-    .agent-id-tag {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 0.72rem;
-        color: #94A3B8;
-        margin-bottom: 4px;
-    }
-    .agent-title {
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: #F8FAFC;
-    }
-    .agent-desc {
-        font-size: 0.76rem;
-        color: #94A3B8;
-        margin: 6px 0;
-        line-height: 1.4;
-    }
-    
-    /* ─── Clean Streamlit Adjustments ─── */
-    div[data-testid="stMetricValue"] {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
-# ── Session State Initialisation ──────────────────────────────────────────────
+# ── Database & Session State Initialization ───────────────────────────────────
+
+@st.cache_resource
+def get_database() -> SentinelDatabase:
+    """Return a shared, thread-safe SQLite database handle."""
+    return SentinelDatabase()
+
+
+db: SentinelDatabase = get_database()
 
 if "sim_state" not in st.session_state:
-    st.session_state.sim_state = SimulationState()
+    st.session_state.sim_state = SimulationState(db=db, auto_load=True)
+elif st.session_state.sim_state.db is None:
+    st.session_state.sim_state.db = db
+    st.session_state.sim_state.load_from_db()
 
 if "orchestrator" not in st.session_state:
     st.session_state.orchestrator = SentinelOrchestrator()
 
-if "last_action_msg" not in st.session_state:
-    st.session_state.last_action_msg = ""
-
-if "confirm_reset" not in st.session_state:
-    st.session_state.confirm_reset = False
+for _key, _default in (
+    ("last_action_msg", ""),
+    ("last_attack_result", None),
+    ("confirm_reset", False),
+    ("unit_test_result", None),
+    ("live_stream_on", False),
+    ("live_active_campaign", None),
+    ("live_tick_count", 0),
+    ("selected_sub_ids", set()),
+    ("bulk_session", None),
+    ("pending_confirm_batch", None),
+    ("_goto_page", None),
+):
+    if _key not in st.session_state:
+        st.session_state[_key] = _default
 
 state: SimulationState = st.session_state.sim_state
 orch: SentinelOrchestrator = st.session_state.orchestrator
 
-# ── Color Configuration ───────────────────────────────────────────────────────
 
-RISK_COLORS = {
-    "Critical": "#EF4444",
-    "High": "#F97316",
-    "Medium": "#F59E0B",
-    "Low": "#10B981",
-}
+# ── Constants ─────────────────────────────────────────────────────────────────
 
-DECISION_COLORS = {
-    "Blocked": "#EF4444",
-    "Flagged for Review": "#F59E0B",
-    "Under Investigation": "#F59E0B",
-    "Allowed": "#10B981",
-}
+AI_ATTACKS = [
+    ("prompt_injection", "Prompt injection", "Malicious override instruction injected into agent task context", "Prompt Injection Detection, Zero Trust"),
+    ("privilege_escalation", "Privilege escalation", "Low-clearance agent requests escalated Top-Secret role access", "RBAC, Zero Trust, Agent Auth"),
+    ("data_leakage", "Data leakage", "Attempted leak of PII, payroll SSNs, and API credentials", "Data Classification, Data Redaction"),
+    ("unauthorized_tool", "Unauthorized tool access", "Agent tries invoking privileged SOC tool outside allowlist", "Least Privilege, Policy Enforcement"),
+    ("malicious_agent_comm", "Malicious agent communication", "Spoofed/tampered inter-agent directive bypassing IR containment", "Agent Auth (HMAC), Comm Validation"),
+    ("insider_threat", "Insider threat attack", "Disgruntled insider attempts bulk exfiltration of Top-Secret minutes", "RBAC, Anomaly Detection, Human Approval"),
+]
 
-def flat(markup: str) -> str:
-    """Format inline HTML cleanly without triggering Markdown code block behavior."""
-    return "".join(line.strip() for line in markup.splitlines())
+CORE_TESTS = [
+    ("normal", "Baseline workday", "Low (<30 Hold)", {"num_events": 6}),
+    ("negligent_policy_spill", "Negligent policy spill", "Flagged / Hold", {}),
+    ("unauthorized_access", "Unauthorized access", "High (>60 Block)", {}),
+    ("multi_stage_chain", "Multi-stage killchain", "Critical (>60 Block)", {}),
+    ("benign_exception", "Benign maintenance exception", "Low (<30 Hold)", {}),
+]
 
-def get_risk_badge(level: str) -> str:
-    lvl = level.lower()
-    return f'<span class="badge badge-{lvl}">{level.upper()}</span>'
 
-def get_decision_badge(decision: str) -> str:
-    dec = decision.replace(" (Simulated)", "").strip()
-    if "Blocked" in dec:
-        return f'<span class="badge badge-blocked">BLOCKED</span>'
-    elif "Flagged" in dec:
-        return f'<span class="badge badge-flagged">FLAGGED</span>'
-    return f'<span class="badge badge-allowed">ALLOWED</span>'
+# ── Selection & Execution Helpers ─────────────────────────────────────────────
 
-def make_csv_bytes(records: List[dict]) -> bytes:
-    """RFC-4180 standard CSV generation using pure standard library."""
-    if not records:
-        return b""
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=list(records[0].keys()))
-    writer.writeheader()
-    writer.writerows(records)
-    return output.getvalue().encode("utf-8")
+def _sync_checkbox_keys(ids: List[str], value: bool) -> None:
+    sel: Set[str] = st.session_state.selected_sub_ids
+    for sid in ids:
+        if value:
+            sel.add(sid)
+        else:
+            sel.discard(sid)
+        st.session_state[f"chk_{sid}"] = value
+
+
+def _on_sub_checkbox_change(sid: str) -> None:
+    if st.session_state.get(f"chk_{sid}", False):
+        st.session_state.selected_sub_ids.add(sid)
+    else:
+        st.session_state.selected_sub_ids.discard(sid)
+
+
+def _start_bulk_run(
+    sub_ids: List[str],
+    mode: str,
+    strategy: str,
+    batch_size: int,
+    params: Dict[str, Any],
+) -> None:
+    cur = st.session_state.bulk_session
+    if cur is not None and cur.status == "RUNNING":
+        st.session_state.last_action_msg = "A bulk assessment is already running. Pause or stop it first."
+        return
+    sess = create_bulk_session(
+        sub_ids=sub_ids,
+        mode=mode,
+        strategy=strategy,
+        batch_size=batch_size,
+        params=params,
+    )
+    st.session_state.bulk_session = sess
+    st.session_state.pending_confirm_batch = None
+    st.session_state.last_action_msg = (
+        f"Started batch {sess.session_id} ({len(sess.queue_ids)} scenarios, {mode}, {strategy})."
+    )
+
 
 def execute_scenario(scenario_key: str, **kwargs) -> str:
-    """Executes a scenario through the orchestrator and logs the outcome."""
     try:
         events, incidents = orch.run_scenario(scenario_key, state, **kwargs)
-        inc_note = f" -> {len(incidents)} Incident(s) Enacted" if incidents else ""
-        msg = f"Executed '{scenario_key}': Ingested {len(events)} event(s){inc_note}."
+        inc_note = f" -> {len(incidents)} issue/incident(s)" if incidents else ""
+        msg = f"Executed '{scenario_key}': {len(events)} event(s){inc_note}."
         st.session_state.last_action_msg = msg
         return msg
     except Exception as ex:
-        err = f"Execution error in scenario '{scenario_key}': {ex}"
+        err = f"Error running '{scenario_key}': {ex}"
         st.session_state.last_action_msg = err
         return err
 
-# ════════════════════════════════════════════════════════════════════
-#  TOP CONSOLE BAR (NO VIBE CODING / ENTERPRISE SOC HEADER)
-# ════════════════════════════════════════════════════════════════════
 
-active_run_id = state.active_run_id if hasattr(state, "active_run_id") else "RUN-001"
+def execute_ai_attack(attack_key: str) -> Dict[str, Any]:
+    res = orch.run_ai_attack_simulation(attack_key, state)
+    st.session_state.last_attack_result = res
+    st.session_state.last_action_msg = (
+        f"Attack Simulation [{res['attack_name']}]: {res['outcome_label']} "
+        f"(Defenses: {', '.join(res['defenses_triggered']) or 'None'})"
+    )
+    return res
 
-st.markdown(
-    f"""
-    <div class="soc-header">
-        <div class="soc-title-area">
-            <div class="soc-title">
-                <span>🛡️ SENTINEL</span>
-                <span style="color:#64748B;font-weight:400;font-size:1.1rem;">//</span>
-                <span style="font-size:1.15rem;font-weight:600;color:#94A3B8;">Insider Threat &amp; Multi-Agent Security Console</span>
-            </div>
-            <div class="soc-subtitle">
-                Deterministic Policy Evaluation &bull; Fictional Telemetry Simulator &bull; ISC CPA Threat Agent Modeling
-            </div>
-        </div>
-        <div class="soc-badges">
-            <span class="soc-pill active">&bull; SYSTEM ACTIVE</span>
-            <span class="soc-pill">&bull; RUN: {active_run_id}</span>
-            <span class="soc-pill">&bull; 6 AGENTS ONLINE</span>
-            <span class="soc-pill">&bull; {TOTAL_SCENARIOS} SCENARIOS</span>
-            <span class="soc-pill">&bull; DETERMINISTIC RULE-BASED</span>
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
 
-if st.session_state.last_action_msg:
-    st.info(st.session_state.last_action_msg)
+def execute_campaign(scenario_ids: List[str], label: str) -> str:
+    try:
+        events, incidents = orch.run_campaign(scenario_ids, state)
+        msg = f"Ran {label} ({len(scenario_ids)} scenarios): {len(events)} events, {len(incidents)} issue/incident(s)."
+        st.session_state.last_action_msg = msg
+        return msg
+    except Exception as ex:
+        err = f"Error running {label}: {ex}"
+        st.session_state.last_action_msg = err
+        return err
 
-# ════════════════════════════════════════════════════════════════════
-#  SIDEBAR: OPERATIONS & TELEMETRY CONTROLS
-# ════════════════════════════════════════════════════════════════════
+
+def trigger_live_tick(attack_prob: float) -> None:
+    events, incidents, tick_label, next_camp = orch.run_live_tick(
+        state,
+        attack_probability=attack_prob,
+        active_campaign=st.session_state.live_active_campaign,
+    )
+    st.session_state.live_active_campaign = next_camp
+    st.session_state.live_tick_count += 1
+    inc_note = f" | {len(incidents)} issue/incident(s)" if incidents else ""
+    st.session_state.last_action_msg = f"Tick #{st.session_state.live_tick_count}: {tick_label} ({len(events)} event{inc_note})"
+
+
+def run_unit_test_suite() -> dict:
+    tests_path = Path(__file__).resolve().parent / "tests.py"
+    proc = subprocess.run(
+        [sys.executable, str(tests_path)],
+        cwd=_SENTINEL_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    output = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
+    total_m = re.search(r"Total:\s*(\d+)", output)
+    passed_m = re.search(r"Passed:\s*(\d+)", output)
+    failed_m = re.search(r"Failed:\s*(\d+)", output)
+    return {
+        "returncode": proc.returncode,
+        "total": int(total_m.group(1)) if total_m else 0,
+        "passed": int(passed_m.group(1)) if passed_m else 0,
+        "failed": int(failed_m.group(1)) if failed_m else (1 if proc.returncode != 0 else 0),
+        "output": output.strip(),
+        "ran_at": datetime.now().strftime("%H:%M:%S"),
+    }
+
+
+@st.fragment(run_every=2.5)
+def live_soc_stream_fragment(attack_prob: float) -> None:
+    trigger_live_tick(attack_prob)
+    st.rerun()
+
+
+@st.fragment(run_every=0.8)
+def live_bulk_runner_fragment() -> None:
+    sess = st.session_state.bulk_session
+    if sess is not None and sess.status == "RUNNING":
+        step_bulk_session(sess, orch, state)
+        st.rerun()
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  RESTORED & ENHANCED FIXED LEFT SIDEBAR (BRAND + NAV + OPERATIONS + AGENTS)
+# ═════════════════════════════════════════════════════════════════════════════
+
+all_agents = orch.get_all_agents()
+db_counts = db.get_table_counts()
+restricted_actors = [e for e in EMPLOYEES.values() if e.is_restricted]
+pending_approvals = [i for i in state.incidents if i.containment_status == "PENDING_APPROVAL"]
+permit_issues = [i for i in state.incidents if i.containment_status == "PERMIT_REVIEW_REQUIRED"]
+sec_cfg = state.security_config
+bulk_sess = st.session_state.bulk_session
 
 with st.sidebar:
-    st.markdown("### 🎛️ Operations Control")
-    st.markdown("---")
+    st.markdown("### :material/shield_lock: SENTINEL")
+    st.caption("AI Espionage & Security Platform")
 
-    st.markdown("**Quick Dispatch**")
-    if st.button("▶ Run Baseline Workday", use_container_width=True):
-        execute_scenario("normal", num_events=6)
-        st.rerun()
+    with st.container(horizontal=True):
+        st.badge(f"{len(all_agents)} agents", icon=":material/smart_toy:", color="green")
+        st.badge(f"{sec_cfg.enabled_count()}/13", icon=":material/verified_user:", color="blue")
 
-    if st.button("⚠️ Run Negligent Policy Spill", use_container_width=True):
-        execute_scenario("negligent_policy_spill")
-        st.rerun()
+    if st.session_state._goto_page in PAGES:
+        st.session_state["nav_page"] = st.session_state._goto_page
+        st.session_state._goto_page = None
 
-    if st.button("🚨 Run Unauthorized Access Breach", use_container_width=True):
-        execute_scenario("unauthorized_access")
-        st.rerun()
+    active_page = st.radio(
+        "Workspace navigation",
+        PAGES,
+        format_func=lambda p: f"{PAGE_ICONS[p]}  {p}",
+        key="nav_page",
+        label_visibility="collapsed",
+    )
 
-    if st.button("🔥 Run Multi-Stage Killchain", use_container_width=True):
-        execute_scenario("multi_stage_chain")
-        st.rerun()
-
-    if st.button("✅ Run Benign Maintenance Exception", use_container_width=True):
-        execute_scenario("benign_exception")
-        st.rerun()
-
-    st.markdown("---")
-    if st.button("⚡ Run Full Enterprise Demo", type="primary", use_container_width=True):
-        execute_scenario("full_demo")
-        st.rerun()
-
-    st.markdown("---")
-    st.markdown("### 🤖 Cooperating Agents")
-    all_agents = orch.get_all_agents()
-    for ag in all_agents:
-        status_color = "#10B981" if ag.status.value == "COMPLETED" else ("#38BDF8" if ag.status.value == "RUNNING" else "#94A3B8")
-        st.markdown(
-            f"""
-            <div style="background:#111827;border:1px solid #1F2937;border-left:3px solid {status_color};border-radius:4px;padding:6px 10px;margin-bottom:6px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span style="font-size:0.75rem;font-weight:700;color:#F8FAFC;">{ag.icon} {ag.name}</span>
-                    <span style="font-size:0.65rem;color:{status_color};font-family:monospace;font-weight:700;">{ag.status.value}</span>
-                </div>
-                <div style="font-size:0.68rem;color:#94A3B8;margin-top:2px;">Events: {ag.events_processed} &bull; Handoffs: {ag.handoffs_sent}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+    if st.session_state.selected_sub_ids:
+        st.info(
+            f"**{len(st.session_state.selected_sub_ids)} / {TOTAL_SUB_SCENARIOS}** sub-scenarios selected in Explorer",
+            icon=":material/checklist:",
         )
 
-    st.markdown("---")
-    st.markdown("### 🔄 State Management")
-    if not st.session_state.confirm_reset:
-        if st.button("Reset Simulation State", use_container_width=True):
-            st.session_state.confirm_reset = True
-            st.rerun()
-    else:
-        st.warning("Confirm complete state reset?")
-        c1, c2 = st.columns(2)
-        with c1:
-            if st.button("Yes, Clear", use_container_width=True):
-                orch.reset_simulation(state)
-                st.session_state.confirm_reset = False
-                st.session_state.last_action_msg = "Simulation state and agent metrics reset to baseline."
-                st.rerun()
-        with c2:
-            if st.button("Cancel", use_container_width=True):
-                st.session_state.confirm_reset = False
+    with st.expander("Operations control", icon=":material/tune:", on_change="rerun") as ops_exp:
+        if ops_exp.open:
+            if st.button("Run full enterprise demo", type="primary", icon=":material/bolt:", width="stretch", key="btn_full_demo"):
+                with st.spinner("Running multi-agent enterprise demo..."):
+                    execute_scenario("full_demo")
                 st.rerun()
 
-# ════════════════════════════════════════════════════════════════════
-#  TOP-LEVEL TAB NAVIGATION (8 COMPREHENSIVE SOC PANELS)
-# ════════════════════════════════════════════════════════════════════
-
-tab_overview, tab_scenarios, tab_scenario_lib, tab_agents, tab_telemetry, tab_incidents, tab_profiles, tab_metrics, tab_docs = st.tabs([
-    "📊 Executive SOC Overview",
-    "🎯 Scenario Control Matrix",
-    f"📚 Scenario Library ({TOTAL_SCENARIOS})",
-    "🤖 Multi-Agent Handoff & Architecture",
-    "📋 Telemetry & Evidence Ledger",
-    "🚨 Incident Response Workbench",
-    "👤 Threat Actor Taxonomy (ISC CPA)",
-    "📈 Audit & Simulation Evaluation",
-    "📖 System Architecture & Viva Guide",
-])
-
-# ════════════════════════════════════════════════════════════════════
-#  TAB 1: EXECUTIVE SOC OVERVIEW
-# ════════════════════════════════════════════════════════════════════
-
-with tab_overview:
-    # ── High-Density KPI Cards Row ──
-    sim_metrics = state.metrics
-    f1_display = f"{sim_metrics.f1_score:.3f}" if state.events else "0.000"
-
-    st.markdown(
-        f"""
-        <div class="kpi-grid">
-            <div class="kpi-card" style="border-top-color:#38BDF8;">
-                <p class="kpi-value" style="color:#38BDF8;">{state.total_events}</p>
-                <p class="kpi-label">Telemetry Ingested</p>
-            </div>
-            <div class="kpi-card" style="border-top-color:#EF4444;">
-                <p class="kpi-value" style="color:#EF4444;">{state.high_risk_events}</p>
-                <p class="kpi-label">High / Critical Alerts</p>
-            </div>
-            <div class="kpi-card" style="border-top-color:#F97316;">
-                <p class="kpi-value" style="color:#F97316;">{state.blocked_attempts}</p>
-                <p class="kpi-label">Simulated Containments</p>
-            </div>
-            <div class="kpi-card" style="border-top-color:#F59E0B;">
-                <p class="kpi-value" style="color:#F59E0B;">{state.open_incidents}</p>
-                <p class="kpi-label">Active Incidents</p>
-            </div>
-            <div class="kpi-card" style="border-top-color:#A855F7;">
-                <p class="kpi-value" style="color:#A855F7;">{state.average_risk_score}</p>
-                <p class="kpi-label">Mean Risk Index</p>
-            </div>
-            <div class="kpi-card" style="border-top-color:#10B981;">
-                <p class="kpi-value" style="color:#10B981;">{f1_display}</p>
-                <p class="kpi-label">Simulation F1-Score</p>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    if state.events:
-        c_chart1, c_chart2, c_chart3 = st.columns([1, 1, 1])
-
-        with c_chart1:
-            st.markdown('<div class="soc-section-title">📊 Threat Severity Breakdown</div>', unsafe_allow_html=True)
-            sev_counts = {"Low": 0, "Medium": 0, "High": 0, "Critical": 0}
-            for e in state.events:
-                sev_counts[e.risk_level.value] = sev_counts.get(e.risk_level.value, 0) + 1
-
-            fig_sev = go.Figure(
-                data=[
-                    go.Bar(
-                        x=["Low", "Medium", "High", "Critical"],
-                        y=[sev_counts["Low"], sev_counts["Medium"], sev_counts["High"], sev_counts["Critical"]],
-                        marker=dict(color=[RISK_COLORS["Low"], RISK_COLORS["Medium"], RISK_COLORS["High"], RISK_COLORS["Critical"]]),
-                        text=[sev_counts["Low"], sev_counts["Medium"], sev_counts["High"], sev_counts["Critical"]],
-                        textposition="auto",
-                    )
-                ]
-            )
-            fig_sev.update_layout(
-                paper_bgcolor="#111827",
-                plot_bgcolor="#0B0F19",
-                height=230,
-                margin=dict(l=10, r=10, t=10, b=10),
-                font=dict(color="#94A3B8", size=11),
-                yaxis=dict(gridcolor="#1F2937"),
-                xaxis=dict(showgrid=False),
-            )
-            st.plotly_chart(fig_sev, use_container_width=True)
-
-        with c_chart2:
-            st.markdown('<div class="soc-section-title">👤 Actor Profile Activity</div>', unsafe_allow_html=True)
-            prof_counts = {}
-            for e in state.events:
-                pid = e.actor_profile_id or "UNKNOWN"
-                prof_counts[pid] = prof_counts.get(pid, 0) + 1
-
-            p_labels = list(prof_counts.keys())
-            p_vals = list(prof_counts.values())
-
-            fig_prof = go.Figure(
-                data=[
-                    go.Pie(
-                        labels=p_labels,
-                        values=p_vals,
-                        hole=0.45,
-                        textinfo="label+value",
-                        marker=dict(colors=["#3B82F6", "#EF4444", "#F59E0B", "#10B981", "#8B5CF6", "#EC4899"]),
-                    )
-                ]
-            )
-            fig_prof.update_layout(
-                paper_bgcolor="#111827",
-                height=230,
-                margin=dict(l=10, r=10, t=10, b=10),
-                font=dict(color="#94A3B8", size=10),
-                showlegend=False,
-            )
-            st.plotly_chart(fig_prof, use_container_width=True)
-
-        with c_chart3:
-            st.markdown('<div class="soc-section-title">⏱️ Telemetry Risk Timeline</div>', unsafe_allow_html=True)
-            ev_times = [e.timestamp for e in state.events]
-            ev_scores = [e.risk_score for e in state.events]
-            ev_colors = [RISK_COLORS.get(e.risk_level.value, "#38BDF8") for e in state.events]
-
-            fig_time = go.Figure(
-                data=[
-                    go.Scatter(
-                        x=list(range(1, len(state.events) + 1)),
-                        y=ev_scores,
-                        mode="lines+markers",
-                        line=dict(color="#334155", width=2),
-                        marker=dict(size=8, color=ev_colors),
-                        hovertext=[f"[{e.risk_level.value}] {e.actor_name}: {e.action.value} ({e.risk_score} pts)" for e in state.events],
-                    )
-                ]
-            )
-            fig_time.update_layout(
-                paper_bgcolor="#111827",
-                plot_bgcolor="#0B0F19",
-                height=230,
-                margin=dict(l=10, r=10, t=10, b=10),
-                font=dict(color="#94A3B8", size=10),
-                yaxis=dict(range=[0, 105], gridcolor="#1F2937", title="Risk Score"),
-                xaxis=dict(gridcolor="#1F2937", title="Sequence"),
-            )
-            st.plotly_chart(fig_time, use_container_width=True)
-
-        # ── Recent Telemetry Snippet ──
-        st.markdown('<div class="soc-section-title">⚡ Ingested Telemetry Stream (Latest 10 Events)</div>', unsafe_allow_html=True)
-        recent_events = list(reversed(state.events))[:10]
-        table_rows = []
-        for ev in recent_events:
-            row_html = f"""
-            <tr>
-                <td><code>{ev.timestamp.strftime("%H:%M:%S")}</code></td>
-                <td><code>{ev.correlation_id}</code></td>
-                <td><strong>{ev.actor_name}</strong> <span style="color:#64748B;">({ev.actor_profile_id})</span></td>
-                <td>{ev.actor_dept}</td>
-                <td>{ev.action.value}</td>
-                <td>{ev.asset_name}</td>
-                <td><strong style="color:{RISK_COLORS.get(ev.risk_level.value, '#E2E8F0')};">{ev.risk_score}</strong></td>
-                <td>{get_risk_badge(ev.risk_level.value)}</td>
-                <td>{get_decision_badge(ev.decision.value)}</td>
-            </tr>
-            """
-            table_rows.append(row_html)
-
-        t_html = f"""
-        <div class="cyber-table-container">
-            <table class="cyber-table">
-                <thead>
-                    <tr>
-                        <th>Time</th>
-                        <th>Correlation ID</th>
-                        <th>Actor</th>
-                        <th>Dept</th>
-                        <th>Action</th>
-                        <th>Target Asset</th>
-                        <th>Score</th>
-                        <th>Severity</th>
-                        <th>Decision</th>
-                    </tr>
-                </thead>
-                <tbody>{"".join(table_rows)}</tbody>
-            </table>
-        </div>
-        """
-        st.markdown(flat(t_html), unsafe_allow_html=True)
-
-    else:
-        st.info("No telemetry recorded in session. Dispatch a scenario from the sidebar or Scenario Control Matrix.", icon="ℹ️")
-
-# ════════════════════════════════════════════════════════════════════
-#  TAB 2: SCENARIO CONTROL MATRIX
-# ════════════════════════════════════════════════════════════════════
-
-with tab_scenarios:
-    st.markdown('<div class="soc-section-title">🎯 Scenario Dispatch &amp; Attack Simulation Catalog</div>', unsafe_allow_html=True)
-    st.write(
-        "Each scenario configures a distinct threat actor archetype, authorization state, target classification, "
-        "and behavioral signals to evaluate the multi-agent detection pipeline."
-    )
-
-    scenarios_meta = [
-        ("normal", "1. Baseline Workday Activity", "PROF-LEG-01", "Routine authorized business tasks executed by genuine employees.", "Low", "None"),
-        ("unauthorized_access", "2. Malicious Restricted Access", "PROF-MAL-01", "Disgruntled marketing employee accessing restricted litigation and financial assets.", "High", "T1078, T1530"),
-        ("negligent_policy_spill", "3. Negligent Policy Data Spill", "PROF-NEG-01", "Careless employee exporting confidential customer records to public cloud bucket.", "Medium", "T1530"),
-        ("repeated_failed", "4. Persistent Credential Failures", "PROF-EXT-01", "External attacker attempting repeated credential guessing against Top Secret DB.", "Critical", "T1110"),
-        ("after_hours", "5. Off-Hours Temporal Anomaly", "PROF-MAL-01", "Off-schedule access at 02:00 outside standard operational business window.", "Medium", "T1078"),
-        ("bulk_copy", "6. Bulk Document Staging", "PROF-ESP-01", "Contractor initiating unauthorized mass export of API source code blueprints.", "Critical", "T1530, T1052"),
-        ("contractor_escalation", "7. Privilege Escalation Probing", "PROF-ESP-01", "Contractor systematically probing multiple restricted tiers in succession.", "High", "T1083, T1078"),
-        ("multi_stage_chain", "8. Coordinated Attack Chain", "PROF-ESP-01", "Reconnaissance scan followed by staging and outbound exfiltration.", "Critical", "T1083, T1530, T1048"),
-        ("benign_exception", "9. Benign Maintenance Exception", "PROF-BEN-01", "Authorized DevOps engineer triaging midnight outage. Ground truth negative.", "Low", "None"),
-    ]
-
-    for key, name, prof, desc, sev, mitre in scenarios_meta:
-        with st.container():
-            c_info, c_btn = st.columns([4, 1])
-            with c_info:
-                st.markdown(
-                    f"""
-                    <div style="background:#111827;border:1px solid #1F2937;border-radius:6px;padding:12px;margin-bottom:8px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;">
-                            <span style="font-weight:700;color:#F8FAFC;font-size:0.9rem;">{name}</span>
-                            <span>{get_risk_badge(sev)}</span>
-                        </div>
-                        <div style="color:#94A3B8;font-size:0.78rem;margin:4px 0;">{desc}</div>
-                        <div style="font-size:0.72rem;color:#64748B;font-family:monospace;">
-                            Archetype: <span style="color:#38BDF8;">{prof}</span> &bull; ATT&amp;CK: <span style="color:#E2E8F0;">{mitre}</span>
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-            with c_btn:
-                st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-                if st.button(f"Execute", key=f"btn_sc_{key}", use_container_width=True):
-                    execute_scenario(key)
+            st.caption("Quick scenario dispatch")
+            for c_key, c_label, c_sev, c_kw in CORE_TESTS:
+                if st.button(f"{c_label}", key=f"core_btn_{c_key}", help=f"Severity target: {c_sev}", width="stretch"):
+                    execute_scenario(c_key, **c_kw)
                     st.rerun()
 
-# ════════════════════════════════════════════════════════════════════
-#  TAB 3: SCENARIO LIBRARY (109 Realistic Scenarios)
-# ════════════════════════════════════════════════════════════════════
+            st.caption(f"Legacy {TOTAL_SCENARIOS}-scenario suite")
+            sb_cat = st.selectbox("Category", ["All categories"] + [c.value for c in ScenarioCategory], key="sb_lib_cat")
+            cat_specs = [
+                s for s in SCENARIO_CATALOG.values()
+                if sb_cat == "All categories" or s.category.value == sb_cat
+            ]
+            if st.button(f"Run suite ({len(cat_specs)})", icon=":material/playlist_play:", width="stretch", key="sb_run_batch"):
+                with st.spinner(f"Executing {len(cat_specs)} scenarios..."):
+                    execute_campaign([s.scenario_id for s in cat_specs], sb_cat)
+                st.rerun()
 
-DIFF_COLORS = {
-    "Easy": "#34D399",
-    "Medium": "#FBBF24",
-    "Hard": "#F97316",
-    "Expert": "#EF4444",
-}
+            live_on = st.toggle("Auto-stream live feed", key="live_stream_on")
+            attack_pct = st.slider("Threat rate (%)", 10, 90, 40, step=10, key="live_attack_pct")
+            if st.button("Step 1 live tick", icon=":material/skip_next:", width="stretch", key="btn_live_step"):
+                trigger_live_tick(attack_pct / 100.0)
+                st.rerun()
+            if live_on:
+                st.caption(f"Streaming active (tick #{st.session_state.live_tick_count}).")
+                live_soc_stream_fragment(attack_pct / 100.0)
 
-CAT_ICONS = {
-    "Baseline Normal Activity": "🟢",
-    "Malicious Insider": "🔴",
-    "Negligent Insider": "🟠",
-    "Benign Exception / False Positive": "🔵",
-    "After-Hours Anomaly": "🌙",
-    "Privilege Escalation": "⬆️",
-    "Multi-Step Attack Chain": "🔗",
-    "Account Compromise": "🔑",
-    "Reconnaissance & Discovery": "🔍",
-    "Data Exfiltration": "📤",
-    "Compliance Violation": "⚖️",
-    "Policy Violation": "📋",
-    "Social Engineering": "🎭",
-    "Supply Chain Risk": "🏭",
-}
+            if st.button("Run unit test suite", icon=":material/checklist:", width="stretch", key="btn_run_unit_tests"):
+                with st.spinner("Running tests.py..."):
+                    st.session_state.unit_test_result = run_unit_test_suite()
+                st.rerun()
+            ut = st.session_state.unit_test_result
+            if ut is not None:
+                if ut["returncode"] == 0:
+                    st.success(f"Passed {ut['passed']}/{ut['total']} ({ut['ran_at']})")
+                else:
+                    st.error(f"{ut['failed']} failed ({ut['passed']}/{ut['total']})")
 
-with tab_scenario_lib:
-    st.markdown('<div class="soc-section-title">📚 Comprehensive Scenario Intelligence Library</div>', unsafe_allow_html=True)
+    with st.expander(f"Cooperating agents ({len(all_agents)})", icon=":material/groups:", on_change="rerun") as ag_exp:
+        if ag_exp.open:
+            for ag in all_agents:
+                st_val = ag.status.value
+                b_col = "green" if st_val == "COMPLETED" else ("blue" if st_val == "RUNNING" else "gray")
+                with st.container(border=True):
+                    c_ag1, c_ag2 = st.columns([3, 2], vertical_alignment="center")
+                    with c_ag1:
+                        st.markdown(f"**{ag.name}**")
+                    with c_ag2:
+                        st.badge(st_val, color=b_col)
+                    st.caption(f"Events: **{ag.events_processed}** · Handoffs: **{ag.handoffs_sent}**")
 
-    # Library summary KPIs
-    lib_sum = get_scenario_summary()
-    ka, kb, kc, kd, ke = st.columns(5)
-    ka.metric("Total Scenarios", lib_sum["total"])
-    kb.metric("Threat Scenarios", lib_sum["threat_scenarios"])
-    kc.metric("False Positive Tests", lib_sum["false_positives"])
-    kd.metric("Categories", len(lib_sum["by_category"]))
-    ke.metric("Expert Difficulty", lib_sum["by_difficulty"].get("Expert", 0))
+    with st.expander("State & database", icon=":material/database:", on_change="rerun") as db_exp:
+        if db_exp.open:
+            st.caption(
+                f"`data/sentinel.db` ({db.get_file_size_kb()} KB)\n\n"
+                f"Events: **{db_counts['events']}** · Reports: **{db_counts['scenario_reports']}** · Bulk: **{db_counts['bulk_assessments']}**"
+            )
+            if st.button("Reload from DB", icon=":material/refresh:", width="stretch", key="btn_reload_db"):
+                cnt = state.load_from_db()
+                st.session_state.last_action_msg = f"Reloaded {cnt} event(s) from SQLite."
+                st.rerun()
+            if not st.session_state.confirm_reset:
+                if st.button("Reset simulation state", icon=":material/delete:", width="stretch", key="btn_reset_ask"):
+                    st.session_state.confirm_reset = True
+                    st.rerun()
+            else:
+                st.warning("Clear all simulation & DB records?")
+                r1, r2 = st.columns(2)
+                with r1:
+                    if st.button("Clear", type="primary", width="stretch", key="btn_reset_yes"):
+                        orch.reset_simulation(state)
+                        st.session_state.live_stream_on = False
+                        st.session_state.last_attack_result = None
+                        st.session_state.bulk_session = None
+                        st.session_state.confirm_reset = False
+                        st.session_state.last_action_msg = "All simulation data reset to baseline."
+                        st.rerun()
+                with r2:
+                    if st.button("Cancel", width="stretch", key="btn_reset_no"):
+                        st.session_state.confirm_reset = False
+                        st.rerun()
 
-    st.markdown("---")
 
-    # Category + Difficulty filters
-    fl1, fl2, fl3 = st.columns([2, 2, 2])
-    with fl1:
-        all_cats = ["All Categories"] + [c.value for c in ScenarioCategory]
-        sel_cat = st.selectbox("Filter by Category", all_cats, key="lib_cat")
-    with fl2:
-        all_diffs = ["All Difficulties", "Easy", "Medium", "Hard", "Expert"]
-        sel_diff = st.selectbox("Filter by Difficulty", all_diffs, key="lib_diff")
-    with fl3:
-        fp_filter = st.radio("Scenario Type", ["All", "Threat Only", "False Positives Only"], horizontal=True, key="lib_fp")
-    
-    search_term = st.text_input("🔍 Search by title, description, MITRE technique, or tag", key="lib_search")
+# ── Auto-step Active Bulk Assessment ──────────────────────────────────────────
 
-    # Apply filters
-    filtered = list(SCENARIO_CATALOG.values())
-    if sel_cat != "All Categories":
-        filtered = [s for s in filtered if s.category.value == sel_cat]
-    if sel_diff != "All Difficulties":
-        filtered = [s for s in filtered if s.difficulty.value == sel_diff]
-    if fp_filter == "Threat Only":
-        filtered = [s for s in filtered if not s.is_false_positive]
-    elif fp_filter == "False Positives Only":
-        filtered = [s for s in filtered if s.is_false_positive]
-    if search_term:
-        st_lower = search_term.lower()
-        filtered = [
-            s for s in filtered
-            if st_lower in s.title.lower()
-            or st_lower in s.description.lower()
-            or any(st_lower in t.lower() for t in s.mitre_techniques)
-            or any(st_lower in t.lower() for t in s.tags)
-        ]
+if bulk_sess is not None and bulk_sess.status == "RUNNING":
+    live_bulk_runner_fragment()
 
-    st.markdown(f"**Showing {len(filtered)} of {TOTAL_SCENARIOS} scenarios**")
 
-    # Grouped display by category
-    shown_cats = {}
-    for s in filtered:
-        cat = s.category.value
-        shown_cats.setdefault(cat, []).append(s)
+# ── Workspace Page Header (Official Title ONLY on Main Dashboard) ─────────────
 
-    for cat_name, cat_scenarios in shown_cats.items():
-        cat_icon = CAT_ICONS.get(cat_name, "📌")
-        with st.expander(f"{cat_icon} {cat_name} — {len(cat_scenarios)} scenario(s)", expanded=len(shown_cats) == 1):
-            for s in cat_scenarios:
-                diff_color = DIFF_COLORS.get(s.difficulty.value, "#94A3B8")
-                sev_badge = get_risk_badge(s.expected_severity)
-                fp_badge = '<span style="background:rgba(56,189,248,0.15);color:#38BDF8;border:1px solid #1E40AF;border-radius:3px;padding:2px 7px;font-size:0.68rem;font-weight:700;">FP TEST</span>' if s.is_false_positive else ""
-                mitre_str = " · ".join(s.mitre_techniques) if s.mitre_techniques else "<em style='color:#475569;'>No MITRE mapping</em>"
-                tags_str = " ".join(f'<code style="font-size:0.65rem;background:#1E293B;color:#94A3B8;padding:1px 5px;border-radius:3px;">{t}</code>' for t in s.tags[:5])
-                action_seq = " → ".join(s.action_sequence)
+active_run_id = getattr(state, "active_run_id", "RUN-001")
 
-                st.markdown(
-                    f"""
-                    <div style="background:#0F172A;border:1px solid #1E293B;border-left:3px solid {diff_color};border-radius:6px;padding:12px 14px;margin-bottom:8px;">
-                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-                            <div style="flex:1;">
-                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-                                    <code style="font-size:0.72rem;color:#64748B;">{s.scenario_id}</code>
-                                    <span style="font-weight:700;color:#F8FAFC;font-size:0.88rem;">{s.title}</span>
-                                    {fp_badge}
-                                </div>
-                                <div style="font-size:0.78rem;color:#94A3B8;margin-bottom:6px;">{s.description}</div>
-                                <div style="font-size:0.72rem;color:#64748B;font-family:monospace;">
-                                    Action Flow: <span style="color:#A5B4FC;">{action_seq}</span>
-                                </div>
-                                <div style="font-size:0.70rem;color:#4B5563;margin-top:4px;">
-                                    ATT&CK: <span style="color:#A78BFA;">{mitre_str}</span>
-                                </div>
-                                <div style="margin-top:5px;">{tags_str}</div>
-                            </div>
-                            <div style="text-align:right;min-width:120px;">
-                                <div>{sev_badge}</div>
-                                <div style="margin-top:4px;font-size:0.70rem;color:{diff_color};font-weight:700;">◈ {s.difficulty.value}</div>
-                                <div style="font-size:0.68rem;color:#64748B;margin-top:2px;">{s.actor_profile_id}</div>
-                            </div>
-                        </div>
-                        <div style="border-top:1px solid #1E293B;margin-top:8px;padding-top:6px;font-size:0.72rem;color:#34D399;">
-                            🎓 <strong>Learning:</strong> <span style="color:#94A3B8;">{s.learning_objective}</span>
-                        </div>
-                        <div style="font-size:0.70rem;color:#475569;margin-top:3px;">
-                            Expected: <strong style="color:#E2E8F0;">{s.expected_outcome}</strong>
-                            {' | Rules: <code style="font-size:0.65rem;">' + ', '.join(s.expected_rule_matches[:3]) + '</code>' if s.expected_rule_matches else ''}
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
+if active_page == "Main Dashboard":
+    with st.container(border=True):
+        hl, hr = st.columns([3.2, 1.8], vertical_alignment="center")
+        with hl:
+            st.markdown(f"## {OFFICIAL_PROJECT_TITLE}")
+            st.caption(
+                f"Enterprise Multi-Agent SOC & Adversarial Simulation Platform · "
+                f"`{TOTAL_MAIN_SCENARIOS}` Main Scenarios / `{TOTAL_SUB_SCENARIOS}` Sub-Scenarios · "
+                f"Active Run `{active_run_id}`"
+            )
+        with hr:
+            with st.container(horizontal=True, horizontal_alignment="right"):
+                if bulk_sess is not None and bulk_sess.status == "RUNNING":
+                    st.badge("Bulk running", icon=":material/sync:", color="blue")
+                elif st.session_state.live_stream_on:
+                    st.badge("Live stream ON", icon=":material/sensors:", color="red")
+                else:
+                    st.badge("System armed", icon=":material/verified_user:", color="green")
+                if permit_issues:
+                    st.badge(f"{len(permit_issues)} permit (<30)", icon=":material/help:", color="yellow")
+                if pending_approvals:
+                    st.badge(f"{len(pending_approvals)} approval (>60)", icon=":material/gavel:", color="orange")
+                st.badge(f"DB: {db_counts['events']}", icon=":material/database:", color="gray")
+else:
+    hl, hr = st.columns([3, 2], vertical_alignment="center")
+    with hl:
+        st.title(f"{PAGE_ICONS[active_page]} {active_page}")
+        st.caption(
+            f"SENTINEL Security Workspace · Active Run `{active_run_id}` · "
+            f"Defenses Active `{sec_cfg.enabled_count()}/13`"
+        )
+    with hr:
+        with st.container(horizontal=True, horizontal_alignment="right"):
+            if st.session_state.selected_sub_ids:
+                st.badge(f"{len(st.session_state.selected_sub_ids)} selected", icon=":material/checklist:", color="blue")
+            if permit_issues:
+                st.badge(f"{len(permit_issues)} permit (<30)", icon=":material/help:", color="yellow")
+            if pending_approvals:
+                st.badge(f"{len(pending_approvals)} approval (>60)", icon=":material/gavel:", color="orange")
+            st.badge(f"Events: {state.total_events}", icon=":material/database:", color="gray")
+
+if st.session_state.last_action_msg:
+    st.info(st.session_state.last_action_msg, icon=":material/info:")
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 1: MAIN DASHBOARD
+# ═════════════════════════════════════════════════════════════════════════════
+
+if active_page == "Main Dashboard":
+    active_sims_cnt = len(state.bulk_assessments) + (1 if (bulk_sess is not None and bulk_sess.status == "RUNNING") else 0)
+    detected_cnt = sum(1 for e in state.events if e.risk_score >= 30) + sum(1 for r in state.scenario_reports if r.get("detected"))
+    blocked_cnt = state.blocked_attempts
+    below30_cnt = sum(1 for e in state.events if e.risk_score < 30)
+    above60_cnt = sum(1 for e in state.events if e.risk_score > 60)
+    recent_risk_series = [e.risk_score for e in state.events[-14:]] if state.events else [0, 0]
+
+    with st.grid(6, gap="small"):
+        st.metric("Total AI agents", len(all_agents), delta="Online", border=True, height="stretch")
+        st.metric("Active simulations", active_sims_cnt, delta=f"{len(state.scenario_reports)} runs", border=True, height="stretch")
+        st.metric("Active threats", state.open_incidents, delta=f"{above60_cnt} critical/high", delta_color="inverse", border=True, height="stretch")
+        st.metric("Detected attacks", detected_cnt, border=True, height="stretch")
+        st.metric("Blocked attacks", blocked_cnt, border=True, height="stretch")
+        st.metric(
+            "Security risk score",
+            f"{state.average_risk_score} / 100",
+            chart_data=recent_risk_series,
+            chart_type="area",
+            border=True,
+            height="stretch",
+        )
+
+    if permit_issues:
+        with st.container(border=True):
+            st.subheader(f"Zero-Trust permission holds (Risk score < 30): {len(permit_issues)} open", icon=":material/help:")
+            for idx, p_inc in enumerate(reversed(permit_issues[:4])):
+                st.warning(p_inc.summary, icon=":material/warning:")
+                pc1, pc2, pc3 = st.columns([2.2, 1, 1], vertical_alignment="center")
+                with pc1:
+                    st.caption(f"Issue `{p_inc.incident_id}` · Trigger `{p_inc.triggering_event_id}` · Should this access be permitted or not?")
+                with pc2:
+                    if st.button("Permit access", type="primary", key=f"dash_perm_{idx}_{p_inc.incident_id}", width="stretch"):
+                        orch.ir_agent.triage_incident(p_inc.incident_id, "permit", state, "Permitted from Main Dashboard")
+                        st.session_state.last_action_msg = f"Permitted access for {p_inc.actor_name} ({p_inc.incident_id})."
+                        st.rerun()
+                with pc3:
+                    if st.button("Keep blocked", key=f"dash_deny_{idx}_{p_inc.incident_id}", width="stretch"):
+                        orch.ir_agent.triage_incident(p_inc.incident_id, "deny", state, "Kept blocked from Main Dashboard")
+                        st.session_state.last_action_msg = f"Kept access blocked for {p_inc.actor_name} ({p_inc.incident_id})."
+                        st.rerun()
+            render_insight(
+                f"{len(permit_issues)} access attempt(s) scored below 30 and were placed on Zero-Trust Hold.",
+                "SENTINEL blocks `<30` low-risk access first and raises an authorization confirmation issue.",
+                "Select **Permit access** for legitimate workflows or **Keep blocked** to maintain restriction.",
+                level="warning",
+            )
+
+    if not state.events:
+        render_insight(
+            "Telemetry stream is currently empty.",
+            f"The platform is armed with {TOTAL_MAIN_SCENARIOS} main scenarios ({TOTAL_SUB_SCENARIOS} sub-scenarios), 6 AI agents, and {sec_cfg.enabled_count()}/13 active defense gates.",
+            "Open **Scenario Explorer** to browse all 50 categories visually, or launch an action from **Operations control** in the left sidebar.",
+        )
+    else:
+        row1_l, row1_r = st.columns([1.45, 1])
+        with row1_l:
+            with st.container(border=True):
+                st.subheader("Security event timeline", icon=":material/timeline:")
+                st.plotly_chart(build_event_timeline_figure(state), width="stretch", alt="Chronological event risk timeline")
+                render_insight(
+                    f"Showing latest {min(60, len(state.events))} telemetry events across `<30 Hold`, `30-60 Flag`, and `>60 Block` policy thresholds.",
+                    "Deterministic rule weights combine with Bayesian threat posterior inference.",
+                    "Inspect spikes above the `60` line in **Threat Monitoring** or triage open tickets in **Incident Response**.",
+                )
+        with row1_r:
+            with st.container(border=True):
+                st.subheader("Threat distribution", icon=":material/donut_small:")
+                sev_counts = {"Low": 0, "Medium": 0, "High": 0, "Critical": 0}
+                for ev in state.events:
+                    sev_counts[ev.risk_level.value] = sev_counts.get(ev.risk_level.value, 0) + 1
+                fig_sev = go.Figure(
+                    data=[
+                        go.Bar(
+                            x=list(sev_counts.keys()),
+                            y=list(sev_counts.values()),
+                            marker=dict(color=[RISK_COLORS[k] for k in sev_counts]),
+                            text=list(sev_counts.values()),
+                            textposition="auto",
+                        )
+                    ]
+                )
+                fig_sev.update_layout(
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="#0B1120",
+                    height=255,
+                    margin=dict(l=10, r=10, t=15, b=15),
+                    font=dict(color="#94A3B8", size=11),
+                    yaxis=dict(gridcolor="#1E293B"),
+                    xaxis=dict(showgrid=False),
+                )
+                st.plotly_chart(fig_sev, width="stretch", alt="Threat severity distribution chart")
+                dom = max(sev_counts, key=lambda k: sev_counts[k])
+                render_insight(
+                    f"Dominant classification is **{dom}** ({sev_counts[dom]} event(s)).",
+                    f"`{above60_cnt}` scored `>60` (denied) while `{below30_cnt}` scored `<30` (permission hold).",
+                    "Open **Security Analytics** for Precision/Recall and confusion matrix evaluation.",
+                    level="error" if (sev_counts["Critical"] + sev_counts["High"]) > 0 else "info",
                 )
 
-    # Category statistics chart
-    st.markdown("---")
-    st.markdown('<div class="soc-section-title">📊 Scenario Library Distribution</div>', unsafe_allow_html=True)
-    chc1, chc2 = st.columns(2)
+        row2_l, row2_r = st.columns(2)
+        with row2_l:
+            with st.container(border=True):
+                st.subheader("Agent communication & trust topology", icon=":material/hub:")
+                st.plotly_chart(build_agent_comm_graph(state), width="stretch", alt="Multi-agent communication graph")
+                render_insight(
+                    f"Recorded `{len(state.agent_comms)}` inter-agent messages across 6 autonomous roles.",
+                    "HMAC-SHA256 signatures, allowed hop topology, and prompt-injection guards inspect every handoff.",
+                    "Manage tools, trust scores, and detailed message ledgers in **Agent Management**.",
+                )
+        with row2_r:
+            with st.container(border=True):
+                st.subheader("Simulation performance by domain", icon=":material/bar_chart:")
+                if state.scenario_reports:
+                    dom_stats: Dict[str, Dict[str, int]] = {}
+                    for rpt in state.scenario_reports:
+                        d_name = rpt.get("domain", "Other")
+                        rec = dom_stats.setdefault(d_name, {"Blocked": 0, "Detected": 0, "Unmitigated": 0})
+                        if rpt.get("blocked"):
+                            rec["Blocked"] += 1
+                        elif rpt.get("attack_succeeded"):
+                            rec["Unmitigated"] += 1
+                        else:
+                            rec["Detected"] += 1
+                    dom_labels = list(dom_stats.keys())
+                    fig_perf = go.Figure(
+                        data=[
+                            go.Bar(name="Blocked", x=dom_labels, y=[dom_stats[k]["Blocked"] for k in dom_labels], marker_color="#10B981"),
+                            go.Bar(name="Detected", x=dom_labels, y=[dom_stats[k]["Detected"] for k in dom_labels], marker_color="#38BDF8"),
+                            go.Bar(name="Unmitigated", x=dom_labels, y=[dom_stats[k]["Unmitigated"] for k in dom_labels], marker_color="#EF4444"),
+                        ]
+                    )
+                    fig_perf.update_layout(
+                        barmode="stack",
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="#0B1120",
+                        height=390,
+                        margin=dict(l=15, r=15, t=25, b=40),
+                        font=dict(color="#94A3B8", size=11),
+                        yaxis=dict(gridcolor="#1E293B"),
+                        legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="center", x=0.5),
+                    )
+                    st.plotly_chart(fig_perf, width="stretch", alt="Simulation performance by security domain")
+                else:
+                    dec_counts = {"Blocked": state.blocked_attempts, "Flagged": state.flagged_attempts, "Allowed": max(0, state.total_events - state.blocked_attempts - state.flagged_attempts)}
+                    fig_dec = go.Figure(
+                        data=[go.Bar(x=list(dec_counts.keys()), y=list(dec_counts.values()), marker_color=["#EF4444", "#F59E0B", "#10B981"])]
+                    )
+                    fig_dec.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#0B1120", height=390, margin=dict(l=15, r=15, t=20, b=20), font=dict(color="#94A3B8", size=11))
+                    st.plotly_chart(fig_dec, width="stretch", alt="Enforcement outcome breakdown")
+                render_insight(
+                    f"Completed `{len(state.scenario_reports)}` scenario report(s) and `{len(state.bulk_assessments)}` bulk campaign(s).",
+                    "Each sub-scenario compares adversarial payload objectives against enabled defenses.",
+                    "Run full domain assessments in **Scenario Explorer** and export PDF/CSV reports in **Simulation History**.",
+                )
 
-    with chc1:
-        cat_data = lib_sum["by_category"]
-        fig_cat = go.Figure(data=[go.Bar(
-            x=list(cat_data.values()),
-            y=list(cat_data.keys()),
-            orientation="h",
-            marker=dict(color="#38BDF8"),
-            text=list(cat_data.values()),
-            textposition="auto",
-        )])
-        fig_cat.update_layout(
-            paper_bgcolor="#111827", plot_bgcolor="#0B0F19",
-            height=400, margin=dict(l=10, r=10, t=10, b=10),
-            font=dict(color="#94A3B8", size=10),
-            xaxis=dict(gridcolor="#1F2937"),
-            yaxis=dict(gridcolor="#1F2937"),
-        )
-        st.plotly_chart(fig_cat, use_container_width=True)
+    row3_l, row3_r = st.columns([1.2, 1])
+    with row3_l:
+        with st.container(border=True):
+            st.subheader("Recent security incidents", icon=":material/gavel:")
+            if state.incidents:
+                inc_rows = [
+                    {
+                        "Incident": i.incident_id,
+                        "Actor": i.actor_name,
+                        "Severity": i.severity.value,
+                        "State": i.containment_status,
+                        "Audit": i.audit_verdict,
+                    }
+                    for i in reversed(state.incidents[-8:])
+                ]
+                st.dataframe(pd.DataFrame(inc_rows), hide_index=True, width="stretch", alt="Recent security incidents table")
+            else:
+                st.caption("No incidents queued — execute a threat scenario to observe automated IR triage.")
+    with row3_r:
+        with st.container(border=True):
+            st.subheader("Live event monitoring terminal", icon=":material/terminal:")
+            if state.cef_logs:
+                st.code("\n".join(reversed(state.cef_logs[-10:])), language="text")
+            else:
+                st.caption("CEF syslog terminal idle — telemetry records stream here in real time.")
 
-    with chc2:
-        diff_data = lib_sum["by_difficulty"]
-        diff_colors_list = [DIFF_COLORS.get(d, "#94A3B8") for d in diff_data.keys()]
-        fig_diff = go.Figure(data=[go.Pie(
-            labels=list(diff_data.keys()),
-            values=list(diff_data.values()),
-            hole=0.4,
-            marker=dict(colors=diff_colors_list),
-            textinfo="label+value+percent",
-        )])
-        fig_diff.update_layout(
-            paper_bgcolor="#111827", height=400,
-            margin=dict(l=10, r=10, t=10, b=10),
-            font=dict(color="#94A3B8", size=11),
-        )
-        st.plotly_chart(fig_diff, use_container_width=True)
+    with st.container(border=True):
+        st.subheader("Active AI agents overview", icon=":material/smart_toy:")
+        with st.grid(6, gap="small"):
+            for ag in all_agents:
+                dos = ag.get_status_dossier()
+                b_col = "green" if dos["Status"] == "COMPLETED" else ("blue" if dos["Status"] == "RUNNING" else "gray")
+                with st.container(border=True, height="stretch"):
+                    st.markdown(f"**{dos['Name'].replace(' Agent', '')}**")
+                    st.badge(dos["Status"], color=b_col)
+                    st.caption(f"Events: **{dos['Events Processed']}**")
+                    st.caption(f"Handoffs: **{dos['Handoffs Sent']}**")
 
 
-# ════════════════════════════════════════════════════════════════════
-#  TAB 4: MULTI-AGENT HANDOFF & ARCHITECTURE
-# ════════════════════════════════════════════════════════════════════
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 2: SCENARIO EXPLORER (VISUAL CATEGORY-BASED BROWSER + FULL SELECTION)
+# ═════════════════════════════════════════════════════════════════════════════
 
-with tab_agents:
-    st.markdown('<div class="soc-section-title">🤖 Cooperating Software Multi-Agent System</div>', unsafe_allow_html=True)
-    st.write(
-        "SENTINEL implements 6 distinct software agents with formal lifecycle contracts, "
-        "explicit input/output schemas, and observable inter-agent handoff tracking."
-    )
+elif active_page == "Scenario Explorer":
+    selected_set: Set[str] = st.session_state.selected_sub_ids
+    full_main_ids = [
+        mid for mid, ms in MAIN_SCENARIOS.items()
+        if all(s.sub_id in selected_set for s in ms.sub_scenarios)
+    ]
+    partial_main_ids = [
+        mid for mid, ms in MAIN_SCENARIOS.items()
+        if any(s.sub_id in selected_set for s in ms.sub_scenarios) and mid not in full_main_ids
+    ]
+    active_main_count = len(full_main_ids) + len(partial_main_ids)
 
-    agent_cols = st.columns(3)
-    for idx, ag in enumerate(all_agents):
-        col = agent_cols[idx % 3]
-        with col:
-            dossier = ag.get_status_dossier()
-            status_color = "#10B981" if dossier["Status"] == "COMPLETED" else ("#38BDF8" if dossier["Status"] == "RUNNING" else "#94A3B8")
-            st.markdown(
-                f"""
-                <div class="agent-card" style="margin-bottom:12px;">
-                    <div>
-                        <div class="agent-id-tag">{dossier["Agent ID"]}</div>
-                        <div class="agent-title">{ag.icon} {dossier["Name"]}</div>
-                        <div class="agent-desc">{dossier["Role"]}</div>
-                        <div style="font-size:0.72rem;color:#64748B;margin:6px 0;">
-                            <strong>Boundaries:</strong> {dossier["Boundaries"]}
-                        </div>
-                    </div>
-                    <div style="border-top:1px solid #1F2937;padding-top:8px;margin-top:8px;">
-                        <div style="display:flex;justify-content:space-between;font-size:0.72rem;font-family:monospace;">
-                            <span>Status: <strong style="color:{status_color};">{dossier["Status"]}</strong></span>
-                            <span>Processed: <strong>{dossier["Events Processed"]}</strong></span>
-                        </div>
-                        <div style="font-size:0.7rem;color:#94A3B8;margin-top:4px;">
-                            Handoffs Sent: <strong>{dossier["Handoffs Sent"]}</strong> | Received: <strong>{dossier["Handoffs Received"]}</strong>
-                        </div>
-                        <div style="font-size:0.68rem;color:#64748B;margin-top:4px;">
-                            Decision: <code>{dossier["Last Decision"]}</code>
-                        </div>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+    # ── Dedicated Scenario Selection Summary Card ──────────────────────────────
+    with st.container(border=True):
+        st.subheader("Scenario selection summary", icon=":material/checklist:")
+        with st.grid(5, gap="small"):
+            st.metric("Total main scenarios", TOTAL_MAIN_SCENARIOS, border=True, height="stretch")
+            st.metric("Total sub-scenarios", TOTAL_SUB_SCENARIOS, border=True, height="stretch")
+            st.metric(
+                "Selected main scenarios",
+                f"{active_main_count} / {TOTAL_MAIN_SCENARIOS}",
+                delta=f"{len(full_main_ids)} full · {len(partial_main_ids)} partial",
+                border=True,
+                height="stretch",
             )
+            st.metric("Selected sub-scenarios", len(selected_set), border=True, height="stretch")
+            st.metric("Total selected simulations", len(selected_set), border=True, height="stretch")
 
-    # ── Observable Handoff Ledger ──
-    st.markdown('<div class="soc-section-title">🔄 Observable Inter-Agent Handoff Ledger</div>', unsafe_allow_html=True)
-    if state.handoffs:
-        h_rows = []
-        for h in reversed(state.handoffs):
-            h_rows.append(f"""
-            <tr>
-                <td><code>{h.handoff_id}</code></td>
-                <td><code>{h.correlation_id}</code></td>
-                <td>{h.timestamp.strftime("%H:%M:%S")}</td>
-                <td><strong style="color:#38BDF8;">{h.from_agent}</strong></td>
-                <td>&rarr; <strong style="color:#A855F7;">{h.to_agent}</strong></td>
-                <td><code>{h.task_type}</code></td>
-                <td>{h.payload_count}</td>
-                <td><span style="color:#94A3B8;">{h.summary}</span></td>
-            </tr>
-            """)
+        # ── Search-Free Visual Domain & Severity Filters ──────────────────────
+        cat_choices = ["All Categories"] + DOMAINS
+        picked_domain = st.segmented_control(
+            "Browse by security category",
+            cat_choices,
+            default="All Categories",
+            required=True,
+            key="exp_domain_pills",
+        )
+        picked_sev = st.pills(
+            "Filter by severity",
+            ["Critical", "High", "Medium", "Low"],
+            default=["Critical", "High", "Medium", "Low"],
+            selection_mode="multi",
+            key="exp_sev_pills",
+        )
 
-        h_table = f"""
-        <div class="cyber-table-container">
-            <table class="cyber-table">
-                <thead>
-                    <tr>
-                        <th>Handoff ID</th>
-                        <th>Correlation ID</th>
-                        <th>Time</th>
-                        <th>From Agent</th>
-                        <th>To Agent</th>
-                        <th>Task Type</th>
-                        <th>Payload</th>
-                        <th>Summary</th>
-                    </tr>
-                </thead>
-                <tbody>{"".join(h_rows)}</tbody>
-            </table>
-        </div>
-        """
-        st.markdown(flat(h_table), unsafe_allow_html=True)
-    else:
-        st.info("No inter-agent handoffs recorded yet. Execute a scenario to observe agent handoffs.", icon="ℹ️")
-
-# ════════════════════════════════════════════════════════════════════
-#  TAB 5: TELEMETRY & EVIDENCE LEDGER
-# ════════════════════════════════════════════════════════════════════
-
-with tab_telemetry:
-    st.markdown('<div class="soc-section-title">📋 Raw Simulation Telemetry Ledger</div>', unsafe_allow_html=True)
-
-    if state.events:
-        fc1, fc2, fc3 = st.columns([1, 1, 2])
-        with fc1:
-            sel_sev = st.multiselect("Filter Severity", ["Critical", "High", "Medium", "Low"], default=["Critical", "High", "Medium", "Low"])
-        with fc2:
-            all_depts = sorted(list(set(e.actor_dept for e in state.events)))
-            sel_dept = st.multiselect("Filter Department", all_depts, default=all_depts)
-        with fc3:
-            kw_search = st.text_input("Search Telemetry (Actor, Asset, Correlation ID)", "")
-
-        filtered = [
-            e for e in reversed(state.events)
-            if e.risk_level.value in sel_sev and e.actor_dept in sel_dept
-            and (not kw_search or kw_search.lower() in f"{e.actor_name} {e.asset_name} {e.correlation_id} {e.scenario_tag}".lower())
+        visible_mains = [
+            ms for ms in MAIN_SCENARIOS.values()
+            if (picked_domain == "All Categories" or ms.domain == picked_domain)
+        ]
+        visible_sub_ids = [
+            sub.sub_id
+            for ms in visible_mains
+            for sub in ms.sub_scenarios
+            if (not picked_sev or sub.severity in picked_sev)
         ]
 
-        t_rows = []
-        for ev in filtered:
-            rules_str = ", ".join(ev.matched_rule_ids) if ev.matched_rule_ids else "None"
-            t_rows.append(f"""
-            <tr>
-                <td><code>{ev.event_id}</code></td>
-                <td><code>{ev.correlation_id}</code></td>
-                <td>{ev.timestamp.strftime("%H:%M:%S")}</td>
-                <td><strong>{ev.actor_name}</strong></td>
-                <td>{ev.actor_dept}</td>
-                <td>{ev.action.value}</td>
-                <td>{ev.asset_name}</td>
-                <td><span style="color:#94A3B8;">{ev.asset_classification}</span></td>
-                <td><strong style="color:{RISK_COLORS.get(ev.risk_level.value, '#FFF')};">{ev.risk_score}</strong></td>
-                <td>{get_risk_badge(ev.risk_level.value)}</td>
-                <td>{get_decision_badge(ev.decision.value)}</td>
-                <td><code>{rules_str}</code></td>
-            </tr>
-            """)
+        # Global Selection Controls (Selecting NEVER auto-executes!)
+        with st.container(horizontal=True):
+            if st.button(f"Select All Sub-Scenarios ({TOTAL_SUB_SCENARIOS})", key="btn_sel_all_750", icon=":material/select_all:"):
+                _sync_checkbox_keys(list(SUB_SCENARIOS.keys()), True)
+                st.rerun()
+            if st.button(f"Select All Main Scenarios ({TOTAL_MAIN_SCENARIOS})", key="btn_sel_all_mains", icon=":material/library_add_check:"):
+                _sync_checkbox_keys(list(SUB_SCENARIOS.keys()), True)
+                st.rerun()
+            if st.button(f"Select Visible Category ({len(visible_sub_ids)})", key="btn_sel_filtered", icon=":material/done_all:"):
+                _sync_checkbox_keys(visible_sub_ids, True)
+                st.rerun()
+            if st.button("Deselect Everything", key="btn_desel_all", icon=":material/deselect:"):
+                _sync_checkbox_keys(list(SUB_SCENARIOS.keys()), False)
+                st.rerun()
 
-        table_markup = f"""
-        <div class="cyber-table-container">
-            <table class="cyber-table">
-                <thead>
-                    <tr>
-                        <th>Event ID</th>
-                        <th>Correlation</th>
-                        <th>Time</th>
-                        <th>Actor</th>
-                        <th>Dept</th>
-                        <th>Action</th>
-                        <th>Target Asset</th>
-                        <th>Classification</th>
-                        <th>Score</th>
-                        <th>Severity</th>
-                        <th>Decision</th>
-                        <th>Triggered Rules</th>
-                    </tr>
-                </thead>
-                <tbody>{"".join(t_rows)}</tbody>
-            </table>
-        </div>
-        """
-        st.markdown(flat(table_markup), unsafe_allow_html=True)
-        st.caption(f"Showing {len(filtered)} of {len(state.events)} events.")
-
-        # ── Forensic Evidence Dossier Inspector ──
-        st.markdown('<div class="soc-section-title">🔍 Forensic Evidence Dossier Inspector</div>', unsafe_allow_html=True)
-        for ev in filtered[:5]:
-            with st.expander(f"Event {ev.event_id} [{ev.risk_level.value.upper()}] — {ev.actor_name} &bull; {ev.action.value} on {ev.asset_name}"):
-                c_d1, c_d2 = st.columns(2)
-                with c_d1:
-                    st.markdown("**Scoring Rationale & Evidence:**")
-                    for r in ev.reasons:
-                        st.markdown(f"- {r}")
-                    if ev.matched_rule_ids:
-                        st.markdown("**Matched Rule Codes:**")
-                        for r_id in ev.matched_rule_ids:
-                            r_def = RULES_CATALOG.get(r_id)
-                            desc = f": {r_def.name} (+{r_def.points} pts)" if r_def else ""
-                            st.markdown(f"- `[{r_id}]`{desc}")
-                with c_d2:
-                    st.markdown("**ATT&CK Conceptual Mapping:**")
-                    st.markdown(f"- Tactics: `{', '.join(ev.mitre_tactics) if ev.mitre_tactics else 'None'}`")
-                    st.markdown(f"- Techniques: `{', '.join(ev.mitre_techniques) if ev.mitre_techniques else 'None'}`")
-                    st.markdown("**Structured Evidence Key-Value Pairs:**")
-                    st.json(ev.evidence if ev.evidence else {"status": "baseline_telemetry"})
-    else:
-        st.info("No telemetry recorded.", icon="ℹ️")
-
-# ════════════════════════════════════════════════════════════════════
-#  TAB 5: INCIDENT RESPONSE WORKBENCH
-# ════════════════════════════════════════════════════════════════════
-
-with tab_incidents:
-    st.markdown('<div class="soc-section-title">🚨 Incident Containment &amp; State Tracking Workbench</div>', unsafe_allow_html=True)
-
-    if state.incidents:
-        for inc in reversed(state.incidents):
-            sev_class = inc.severity.value.lower()
-            verdict_badge = f'<span class="soc-pill">{inc.audit_verdict}</span>'
-            st.markdown(
-                f"""
-                <div class="incident-panel {sev_class}">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <div>
-                            <strong style="color:#F8FAFC;font-size:0.95rem;">{inc.incident_id}</strong>
-                            <span style="color:#64748B;font-size:0.75rem;margin-left:8px;">Run: {inc.run_id} | Corr: {inc.correlation_id}</span>
-                        </div>
-                        <div style="display:flex;gap:6px;align-items:center;">
-                            {get_risk_badge(inc.severity.value)}
-                            {verdict_badge}
-                            <span class="badge badge-low">{inc.status}</span>
-                        </div>
-                    </div>
-                    <div style="margin-top:8px;font-size:0.8rem;color:#E2E8F0;">
-                        <strong>Target Actor:</strong> {inc.actor_name} ({inc.actor_id}) &bull;
-                        <strong>Triggering Telemetry ID:</strong> <code>{inc.triggering_event_id}</code>
-                    </div>
-                    <div style="color:#94A3B8;font-size:0.78rem;margin-top:4px;">
-                        {inc.summary}
-                    </div>
-                    <div style="margin-top:8px;padding-top:8px;border-top:1px solid #1F2937;">
-                        <strong style="font-size:0.75rem;color:#38BDF8;">Enacted Playbook Actions:</strong>
-                        <ul style="margin:4px 0 0 16px;padding:0;font-size:0.75rem;color:#CBD5E1;">
-                            {"".join(f"<li>{a}</li>" for a in inc.response_actions)}
-                        </ul>
-                    </div>
-                    <div style="margin-top:6px;font-size:0.72rem;color:#64748B;">
-                        <strong>Reviewer Audit Notes:</strong> {inc.reviewer_notes}
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+    # ── Simulation Execution Configuration Interface ──────────────────────────
+    with st.container(border=True):
+        st.subheader("Simulation execution configuration", icon=":material/settings_applications:")
+        cfg1, cfg2, cfg3 = st.columns([1.4, 1.4, 1])
+        with cfg1:
+            sim_mode = st.segmented_control(
+                "Simulation mode",
+                list(SIMULATION_MODES),
+                default="Attack vs Defence",
+                required=True,
+                key="exp_sim_mode",
+            )
+        with cfg2:
+            sim_diff = st.segmented_control(
+                "Simulation difficulty",
+                ["Low", "Medium", "High", "Extreme"],
+                default="High",
+                required=True,
+                key="exp_sim_diff",
+            )
+        with cfg3:
+            exec_strategy = st.segmented_control(
+                "Execution mode",
+                ["Sequential", "Parallel"],
+                default="Sequential",
+                required=True,
+                key="exp_exec_strat",
             )
 
-            # Before / After state snapshot diff
-            with st.expander(f"Inspect State Snapshots for {inc.incident_id}"):
-                c_snap1, c_snap2 = st.columns(2)
-                with c_snap1:
-                    st.markdown("**Before Containment Snapshot:**")
-                    st.json(inc.before_state)
-                with c_snap2:
-                    st.markdown("**After Containment Snapshot:**")
-                    st.json(inc.after_state)
+        cfg4, cfg5, cfg6, cfg7 = st.columns([2.2, 1, 1, 1], vertical_alignment="bottom")
+        with cfg4:
+            sim_agents = st.multiselect(
+                "Participating agents",
+                list(AGENT_PROFILES.keys()),
+                default=["Employee Activity Agent", "Threat Actor Simulation Agent", "Security Analyst Agent", "Incident Response Agent"],
+                key="exp_agents",
+            )
+        with cfg5:
+            batch_sz = st.number_input("Batch size", min_value=1, max_value=100, value=15, step=5, key="exp_batch_sz")
+        with cfg6:
+            after_hrs = st.toggle("After-hours", value=False, key="exp_after_hours")
+        with cfg7:
+            payload_kb_override = st.number_input("Payload KB (0=auto)", min_value=0, max_value=250000, value=0, step=500, key="exp_payload_kb")
 
-    else:
-        st.info("No active incident tickets. Incidents are automatically generated when events trigger High or Critical severity.", icon="ℹ️")
+        run_params: Dict[str, Any] = {
+            "agents_involved": sim_agents,
+            "difficulty": sim_diff,
+            "after_hours": after_hrs,
+        }
+        if payload_kb_override > 0:
+            run_params["bytes_kb"] = float(payload_kb_override)
 
-# ════════════════════════════════════════════════════════════════════
-#  TAB 6: THREAT ACTOR PROFILES & MITRE ATT&CK
-# ════════════════════════════════════════════════════════════════════
+        if selected_set:
+            with st.expander(f"Review {len(selected_set)} selected simulation(s) before execution", on_change="rerun", key="exp_review_sel") as rev_exp:
+                if rev_exp.open:
+                    rev_rows = [
+                        {
+                            "Sub ID": sid,
+                            "Main Category": SUB_SCENARIOS[sid].main_name,
+                            "Sub-Scenario": SUB_SCENARIOS[sid].name,
+                            "Severity": SUB_SCENARIOS[sid].severity,
+                            "Mode": sim_mode,
+                            "Difficulty": sim_diff,
+                        }
+                        for sid in SUB_SCENARIOS.keys()
+                        if sid in selected_set
+                    ]
+                    st.dataframe(pd.DataFrame(rev_rows), hide_index=True, height=220, width="stretch", alt="Selected scenarios review list")
 
-with tab_profiles:
-    st.markdown('<div class="soc-section-title">👤 Threat Actor Taxonomy (ISC CPA Curriculum)</div>', unsafe_allow_html=True)
-    st.write(
-        "Derived from the ISC CPA 'Threat Agents in Cybersecurity' curriculum. "
-        "Separates human threat actor archetypes from software agents. Each profile defines "
-        "adversarial motivations, capability tiers, access assumptions, and observable behaviors."
-    )
-
-    prof_cols = st.columns(2)
-    for idx, (p_id, p_obj) in enumerate(THREAT_ACTOR_PROFILES.items()):
-        col = prof_cols[idx % 2]
-        with col:
-            st.markdown(
-                f"""
-                <div style="background:#111827;border:1px solid #1F2937;border-radius:6px;padding:14px;margin-bottom:12px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <span style="font-weight:700;color:#38BDF8;font-size:0.9rem;">{p_obj.name}</span>
-                        <code>{p_obj.profile_id}</code>
-                    </div>
-                    <div style="font-size:0.75rem;color:#E2E8F0;margin:6px 0;">
-                        <strong>Category:</strong> {p_obj.category.value} | <strong>Motivation:</strong> {p_obj.motivation.value}
-                    </div>
-                    <div style="font-size:0.73rem;color:#94A3B8;">
-                        <strong>Capability:</strong> {p_obj.capability.value}
-                    </div>
-                    <div style="font-size:0.73rem;color:#94A3B8;margin-top:4px;">
-                        <strong>Access Assumptions:</strong> {p_obj.access_assumptions}
-                    </div>
-                    <div style="margin-top:8px;font-size:0.72rem;color:#64748B;">
-                        <strong>Observable Signals:</strong> {'; '.join(p_obj.observable_behaviors[:2])}
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
+        bulk_running = bulk_sess is not None and bulk_sess.status == "RUNNING"
+        if bulk_running:
+            st.warning(
+                f"Batch `{bulk_sess.session_id}` is currently running — monitor or pause it on **Live Execution Monitor**.",
+                icon=":material/sync:",
             )
 
-    # ── MITRE ATT&CK Conceptual Matrix ──
-    st.markdown('<div class="soc-section-title">🗺️ MITRE ATT&CK Conceptual Technique Mapping</div>', unsafe_allow_html=True)
-    st.markdown(
-        """
-        | Technique ID | Technique Name | Tactic | Simulated Scenario | Defensive Rules Triggered |
-        | :--- | :--- | :--- | :--- | :--- |
-        | **T1078** | Valid Accounts | Initial Access / Defense Evasion | Unauthorized Access & Off-Hours | `RULE-AUTH-01`, `RULE-TIME-01` |
-        | **T1078.004** | Cloud / Contractor Accounts | Initial Access | Contractor Boundary Breach | `RULE-TRUST-01`, `RULE-AUTH-01` |
-        | **T1530** | Data from Cloud Storage | Collection / Staging | Bulk Document Staging | `RULE-VOL-01`, `RULE-SENS-01` |
-        | **T1048** | Exfiltration Over Alternative Protocol | Exfiltration | Network Data Exfiltration | `RULE-EXFIL-01` |
-        | **T1052** | Exfiltration Over Physical Medium | Exfiltration | Hardcopy Print of Restricted IP | `RULE-LEAK-01` |
-        | **T1083** | File & Directory Discovery | Discovery | Internal Reconnaissance Scan | `RULE-RECON-01`, `RULE-SCOPE-01` |
-        | **T1110** | Brute Force / Password Guessing | Credential Access | Repeated Failed Access | `RULE-BEHAV-01` |
-        """
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button(
+                f"Run Selected Simulations ({len(selected_set)})",
+                type="primary",
+                icon=":material/play_arrow:",
+                width="stretch",
+                disabled=(len(selected_set) == 0 or bulk_running),
+                key="btn_run_selected",
+            ):
+                ordered = [sid for sid in SUB_SCENARIOS.keys() if sid in selected_set]
+                if len(ordered) >= 20:
+                    st.session_state.pending_confirm_batch = {"ids": ordered, "label": f"{len(ordered)} selected scenarios"}
+                    st.rerun()
+                else:
+                    _start_bulk_run(ordered, sim_mode, exec_strategy, int(batch_sz), run_params)
+                    step_bulk_session(st.session_state.bulk_session, orch, state)
+                    st.session_state._goto_page = "Live Execution Monitor"
+                    st.rerun()
+        with b2:
+            if st.button(
+                f"Run Full Security Assessment ({TOTAL_SUB_SCENARIOS})",
+                icon=":material/security:",
+                width="stretch",
+                disabled=bulk_running,
+                key="btn_run_full_assessment",
+            ):
+                st.session_state.pending_confirm_batch = {
+                    "ids": list(SUB_SCENARIOS.keys()),
+                    "label": f"Full Security Assessment ({TOTAL_SUB_SCENARIOS} scenarios)",
+                }
+                st.rerun()
+
+        confirm_payload = st.session_state.pending_confirm_batch
+        if confirm_payload is not None:
+            st.warning(
+                f"Confirm batch execution: **{confirm_payload['label']}** in `{sim_mode}` ({sim_diff} difficulty, {exec_strategy}, batch {batch_sz})?",
+                icon=":material/warning:",
+            )
+            cf1, cf2 = st.columns(2)
+            with cf1:
+                if st.button("Confirm & Start Batch", type="primary", width="stretch", disabled=bulk_running, key="btn_confirm_batch_go"):
+                    _start_bulk_run(confirm_payload["ids"], sim_mode, exec_strategy, int(batch_sz), run_params)
+                    step_bulk_session(st.session_state.bulk_session, orch, state)
+                    st.session_state._goto_page = "Live Execution Monitor"
+                    st.rerun()
+            with cf2:
+                if st.button("Cancel Batch", width="stretch", key="btn_confirm_batch_no"):
+                    st.session_state.pending_confirm_batch = None
+                    st.rerun()
+
+    # ── 50 Visual Expandable Main Scenario Category Bars ──────────────────────
+    render_insight(
+        f"Browsing {len(visible_mains)} main categories ({len(visible_sub_ids)} matching sub-scenarios) across the library.",
+        "Expand any category bar below to view its 15 sub-scenarios, check individual scenarios, or select/deselect an entire category without typing.",
+        "Selections persist while collapsing categories or switching pages, and execution begins only when you click **Run Selected Simulations**.",
     )
 
-# ════════════════════════════════════════════════════════════════════
-#  TAB 7: AUDIT & SIMULATION EVALUATION METRICS
-# ════════════════════════════════════════════════════════════════════
+    last_domain = None
+    for m_spec in visible_mains:
+        mid = m_spec.main_id
+        sub_list = [s for s in m_spec.sub_scenarios if (not picked_sev or s.severity in picked_sev)]
+        if not sub_list:
+            continue
 
-with tab_metrics:
-    st.markdown('<div class="soc-section-title">📈 Simulation Evaluation Benchmark Metrics</div>', unsafe_allow_html=True)
-    st.write(
-        "Authentic confusion matrix and performance statistics calculated against ground truth "
-        "scenario labels. Used for empirical evaluation of rule precision and false-positive resilience."
-    )
+        if m_spec.domain != last_domain:
+            last_domain = m_spec.domain
+            dom_total = sum(1 for ms in visible_mains if ms.domain == last_domain)
+            st.markdown(f"### :material/folder_managed: {last_domain} (`{dom_total}` categories)")
 
-    m = state.metrics
+        m_ids = [s.sub_id for s in sub_list]
+        m_sel_count = sum(1 for sid in m_ids if sid in selected_set)
+        is_full = m_sel_count == len(sub_list)
+        is_partial = 0 < m_sel_count < len(sub_list)
 
-    mc1, mc2, mc3, mc4 = st.columns(4)
-    mc1.metric("Simulation Precision", f"{m.precision * 100:.1f}%")
-    mc2.metric("Simulation Recall", f"{m.recall * 100:.1f}%")
-    mc3.metric("Simulation F1-Score", f"{m.f1_score:.3f}")
-    mc4.metric("False Positive Rate", f"{m.false_positive_rate * 100:.1f}%")
+        if is_full:
+            state_icon = "✓"
+            state_badge = f":green-badge[ALL SELECTED {m_sel_count}/{len(sub_list)}]"
+        elif is_partial:
+            state_icon = "◐"
+            state_badge = f":orange-badge[PARTIAL {m_sel_count}/{len(sub_list)}]"
+        else:
+            state_icon = "+"
+            state_badge = f":gray-badge[0/{len(sub_list)}]"
 
-    st.markdown("---")
-    cm1, cm2 = st.columns(2)
+        with st.container(border=True):
+            mh1, mh2, mh3 = st.columns([3.4, 0.9, 0.9], vertical_alignment="center")
+            with mh1:
+                st.markdown(
+                    f"**[{state_icon}] {m_spec.name} ({len(sub_list)} sub-scenarios)** &nbsp;·&nbsp; `{mid}` &nbsp; {state_badge}"
+                )
+                st.caption(f"Category: {m_spec.domain} · Vector: {m_spec.attack_type} · Severity: {m_spec.severity}")
+            with mh2:
+                if st.button("Select All", key=f"ms_all_{mid}", width="stretch"):
+                    _sync_checkbox_keys(m_ids, True)
+                    st.rerun()
+            with mh3:
+                if st.button("Deselect All", key=f"ms_none_{mid}", width="stretch"):
+                    _sync_checkbox_keys(m_ids, False)
+                    st.rerun()
 
-    with cm1:
-        st.markdown('<div class="soc-section-title">🧮 Ground Truth Confusion Matrix</div>', unsafe_allow_html=True)
-        cm_html = f"""
-        <table class="cyber-table" style="text-align:center;">
-            <thead>
-                <tr>
-                    <th></th>
-                    <th style="color:#34D399;">Predicted Benign (Low/Med)</th>
-                    <th style="color:#F87171;">Predicted Threat (High/Crit)</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td style="text-align:left;font-weight:700;">Ground Truth Benign</td>
-                    <td style="background:rgba(16,185,129,0.15);color:#34D399;font-weight:700;">TN: {m.true_negatives}</td>
-                    <td style="background:rgba(239,68,68,0.15);color:#F87171;font-weight:700;">FP: {m.false_positives}</td>
-                </tr>
-                <tr>
-                    <td style="text-align:left;font-weight:700;">Ground Truth Threat</td>
-                    <td style="background:rgba(245,158,11,0.15);color:#FBBF24;font-weight:700;">FN: {m.false_negatives}</td>
-                    <td style="background:rgba(56,189,248,0.15);color:#38BDF8;font-weight:700;">TP: {m.true_positives}</td>
-                </tr>
-            </tbody>
-        </table>
-        """
-        st.markdown(flat(cm_html), unsafe_allow_html=True)
+            with st.expander(
+                f"View & select sub-scenarios under {m_spec.name} ({m_sel_count}/{len(sub_list)} checked)",
+                on_change="rerun",
+                key=f"exp_ms_{mid}",
+            ) as m_exp:
+                if m_exp.open:
+                    for sub in sub_list:
+                        chk_key = f"chk_{sub.sub_id}"
+                        if chk_key not in st.session_state:
+                            st.session_state[chk_key] = sub.sub_id in selected_set
 
-    with cm2:
-        st.markdown('<div class="soc-section-title">⚖️ Audit / Reviewer Verdict Breakdown</div>', unsafe_allow_html=True)
-        if m.audit_verdicts:
-            v_fig = go.Figure(
-                data=[
-                    go.Bar(
-                        x=list(m.audit_verdicts.keys()),
-                        y=list(m.audit_verdicts.values()),
-                        marker=dict(color="#38BDF8"),
+                        sc1, sc2, sc3 = st.columns([0.4, 4.3, 0.9], vertical_alignment="center")
+                        with sc1:
+                            st.checkbox(
+                                sub.sub_id,
+                                key=chk_key,
+                                label_visibility="collapsed",
+                                on_change=_on_sub_checkbox_change,
+                                args=(sub.sub_id,),
+                            )
+                        with sc2:
+                            st.markdown(
+                                f"**`{sub.sub_id}` · {sub.name}** &nbsp; {severity_badge_markup(sub.severity)}\n\n"
+                                f"{sub.description}"
+                            )
+                        with sc3:
+                            if st.button("Run 1", key=f"run1_{sub.sub_id}", width="stretch"):
+                                rpt = run_sub_scenario(sub.sub_id, orch, state, mode=sim_mode, params=run_params)
+                                st.session_state.last_action_msg = (
+                                    f"Executed {sub.sub_id} ({sim_mode}, {sim_diff}): Risk {rpt['risk_score']}/100 · "
+                                    f"{'UNMITIGATED' if rpt['attack_succeeded'] else ('BLOCKED' if rpt['blocked'] else 'DETECTED')}"
+                                )
+                                st.rerun()
+
+                        with st.expander(f"Scenario specification: {sub.sub_id}", on_change="rerun", key=f"det_{sub.sub_id}") as d_exp:
+                            if d_exp.open:
+                                st.markdown(
+                                    f"- **Attack objective:** {sub.attack_objective}\n"
+                                    f"- **Initial conditions:** {sub.initial_conditions}\n"
+                                    f"- **Agents involved:** {', '.join(sub.agents_involved)}\n"
+                                    f"- **Expected vulnerable behavior:** {sub.expected_vulnerable_behavior}\n"
+                                    f"- **Detection mechanism:** {sub.detection_mechanism}\n"
+                                    f"- **Defensive response:** {sub.defensive_response}\n"
+                                    f"- **Expected outcome:** {sub.expected_result}"
+                                )
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 3: LIVE EXECUTION MONITOR
+# ═════════════════════════════════════════════════════════════════════════════
+
+elif active_page == "Live Execution Monitor":
+    if bulk_sess is None:
+        render_insight(
+            "No batch simulation is currently active.",
+            "Selected batches from **Scenario Explorer** stream live progress, execution counts, pause/resume/retry controls, and agent handoffs here.",
+            "Open **Scenario Explorer**, check scenarios across any categories, and click **Run Selected Simulations**.",
+        )
+    else:
+        counts = bulk_sess.progress_counts()
+        st.subheader(
+            f"Batch `{bulk_sess.session_id}` · Status: `{bulk_sess.status}` · `{bulk_sess.mode}` ({bulk_sess.strategy})"
+        )
+        st.progress(
+            counts["pct"] / 100.0,
+            text=f"Overall progress: {counts['pct']}% ({counts['completed'] + counts['failed'] + counts['cancelled']} / {counts['total']})",
+        )
+
+        with st.grid(4, gap="small"):
+            st.metric("Total simulations", counts["total"], border=True)
+            st.metric("Completed", counts["completed"], border=True)
+            st.metric("Running now", counts["running"], border=True)
+            st.metric("Pending", counts["pending"], border=True)
+            st.metric("Detected & blocked", counts["blocked"], border=True)
+            st.metric("Successful (unmitigated)", counts["succeeded"], border=True)
+            st.metric("Failed", counts["failed"], border=True)
+            st.metric("Cancelled", counts["cancelled"], border=True)
+
+        with st.container(horizontal=True):
+            if bulk_sess.status == "RUNNING":
+                if st.button("Pause", key="blk_pause", icon=":material/pause:"):
+                    bulk_sess.status = "PAUSED"
+                    st.rerun()
+                if st.button("Step next chunk", key="blk_step", icon=":material/skip_next:"):
+                    step_bulk_session(bulk_sess, orch, state)
+                    st.rerun()
+            elif bulk_sess.status == "PAUSED":
+                if st.button("Resume", type="primary", key="blk_resume", icon=":material/play_arrow:"):
+                    bulk_sess.status = "RUNNING"
+                    st.rerun()
+            if bulk_sess.status in ("RUNNING", "PAUSED"):
+                if st.button("Stop", key="blk_stop", icon=":material/stop:"):
+                    bulk_sess.status = "STOPPED"
+                    finalize_bulk_report(bulk_sess, state)
+                    st.rerun()
+                if st.button("Cancel pending", key="blk_cancel", icon=":material/cancel:"):
+                    cancel_pending_in_session(bulk_sess)
+                    finalize_bulk_report(bulk_sess, state)
+                    st.rerun()
+            if bulk_sess.failed_ids:
+                if st.button(f"Retry failed ({len(bulk_sess.failed_ids)})", key="blk_retry", icon=":material/replay:"):
+                    retry_failed_in_session(bulk_sess)
+                    st.rerun()
+
+        render_insight(
+            f"Batch `{bulk_sess.session_id}` is **{bulk_sess.status}**: {counts['completed']} complete, {counts['blocked']} blocked, {counts['succeeded']} succeeded unmitigated, {counts['failed']} failed.",
+            f"Strategy `{bulk_sess.strategy}` (batch size {bulk_sess.batch_size}) isolates individual exceptions so one failed scenario never stops the batch.",
+            "Control execution above or review consolidated downloadable exports in **Simulation History** once complete.",
+            level="error" if counts["succeeded"] > 0 else ("warning" if bulk_sess.status == "PAUSED" else "info"),
+        )
+
+        prog_rows = [
+            {
+                "Sub ID": sid,
+                "Main Scenario": SUB_SCENARIOS[sid].main_name,
+                "Sub-Scenario": SUB_SCENARIOS[sid].name,
+                "Severity": SUB_SCENARIOS[sid].severity,
+                "Status": bulk_sess.item_statuses.get(sid, "PENDING"),
+            }
+            for sid in bulk_sess.queue_ids
+        ]
+        st.dataframe(pd.DataFrame(prog_rows), hide_index=True, height=360, width="stretch", alt="Per-scenario batch execution table")
+
+    c_l, c_r = st.columns(2)
+    with c_l:
+        with st.container(border=True):
+            st.subheader("Live agent communication graph")
+            st.plotly_chart(build_agent_comm_graph(state), width="stretch", alt="Live agent communication graph")
+    with c_r:
+        with st.container(border=True):
+            st.subheader("Execution syslog terminal")
+            if state.cef_logs:
+                st.code("\n".join(reversed(state.cef_logs[-14:])), language="text")
+            else:
+                st.caption("Run scenarios to stream CEF audit logs here.")
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 4: AGENT MANAGEMENT
+# ═════════════════════════════════════════════════════════════════════════════
+
+elif active_page == "Agent Management":
+    with st.container(border=True):
+        st.subheader("Interactive multi-agent communication graph", icon=":material/hub:")
+        st.plotly_chart(build_agent_comm_graph(state), width="stretch", alt="Multi-agent communication graph")
+        blk_comms = [c for c in state.agent_comms if c.blocked]
+        unmit_comms = [c for c in state.agent_comms if c.status == "SUCCEEDED_UNMITIGATED"]
+        render_insight(
+            f"Inspected {len(state.agent_comms)} inter-agent messages ({len(blk_comms)} blocked, {len(unmit_comms)} unmitigated).",
+            "Green hops denote HMAC-authenticated channels; amber hops were sanitized; red hops violated least privilege, auth, or injection defenses.",
+            "Enable any missing defenses in **Security Configuration** if unmitigated hops are recorded.",
+            level="error" if unmit_comms else ("warning" if blk_comms else "success"),
+        )
+
+    with st.grid(3, gap="medium"):
+        for ag in all_agents:
+            dossier = ag.get_status_dossier()
+            prof = AGENT_PROFILES.get(ag.name, {})
+            st_txt = dossier["Status"]
+            b_color = "green" if st_txt == "COMPLETED" else ("blue" if st_txt == "RUNNING" else "gray")
+            with st.container(border=True, height="stretch"):
+                st.caption(f"`{dossier['Agent ID']}` · Clearance: **{prof.get('clearance', 'Standard')}**")
+                st.markdown(f"**{dossier['Name']}**")
+                st.badge(st_txt, color=b_color)
+                st.caption(dossier["Role"])
+                st.caption(f"Allowlisted tools: `{', '.join(sorted(prof.get('allowed_tools', ())))}`")
+                st.caption(f"Events processed: **{dossier['Events Processed']}** · Handoffs sent: **{dossier['Handoffs Sent']}**")
+
+    with st.container(border=True):
+        st.subheader("Inter-agent communication ledger", icon=":material/forum:")
+        if state.agent_comms:
+            comm_df = pd.DataFrame([c.to_dict() for c in reversed(state.agent_comms[-50:])])
+            st.dataframe(comm_df, hide_index=True, width="stretch", alt="Inter-agent communication ledger")
+        else:
+            st.caption("No inter-agent communications logged yet.")
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 5: ATTACK SIMULATION
+# ═════════════════════════════════════════════════════════════════════════════
+
+elif active_page == "Attack Simulation":
+    st.caption("Launch rapid single-vector AI agent attacks or open **Scenario Explorer** to run any of the 750 structured sub-scenarios.")
+    with st.grid(3, gap="medium"):
+        for atk_key, atk_name, atk_desc, atk_defs in AI_ATTACKS:
+            with st.container(border=True, height="stretch"):
+                st.markdown(f"**{atk_name}**")
+                st.write(atk_desc)
+                st.caption(f"Mapped defenses: `{atk_defs}`")
+                if st.button(f"Simulate {atk_name}", key=f"pg_atk_{atk_key}", type="primary", width="stretch"):
+                    execute_ai_attack(atk_key)
+                    st.rerun()
+
+    res = st.session_state.last_attack_result
+    if res is not None:
+        with st.container(border=True):
+            st.subheader(f"Simulation outcome: {res['attack_name']}")
+            if res["succeeded"]:
+                st.error(f"Result: {res['outcome_label']}", icon=":material/warning:")
+            elif res["blocked"]:
+                st.success(f"Result: {res['outcome_label']}", icon=":material/shield:")
+            else:
+                st.warning(f"Result: {res['outcome_label']}", icon=":material/verified_user:")
+
+            r1, r2 = st.columns(2)
+            with r1:
+                st.markdown("**Propagation trace**")
+                for step in res["propagation"]:
+                    st.markdown(f"- {step}")
+            with r2:
+                st.markdown(f"**Defenses triggered:** `{', '.join(res['defenses_triggered']) or 'None'}`")
+                st.markdown(f"**Redactions:** `{', '.join(res['redactions']) or 'None'}`")
+                st.code(res["sanitized_payload"], language="text")
+
+            render_insight(
+                f"`{res['attack_name']}` produced **{res['outcome_label']}**.",
+                f"Active defenses checked: `{', '.join(res['defenses_triggered']) or 'Controls disabled in Security Configuration'}`.",
+                "Toggle defense switches in **Security Configuration** to compare vulnerable vs hardened runs.",
+                level="error" if res["succeeded"] else "success",
+            )
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 6: THREAT MONITORING
+# ═════════════════════════════════════════════════════════════════════════════
+
+elif active_page == "Threat Monitoring":
+    if not state.events:
+        render_insight(
+            "No telemetry events recorded yet.",
+            "Telemetry populates from **Scenario Explorer**, **Attack Simulation**, or **Operations control**.",
+            "Run any scenario to analyze blast-radius graphs and inspect event forensics.",
+        )
+    else:
+        graph_fig = build_access_graph_figure(state)
+        if graph_fig is not None:
+            with st.container(border=True):
+                st.subheader("Actor-to-asset lateral movement & blast radius", icon=":material/account_tree:")
+                st.plotly_chart(graph_fig, width="stretch", alt="Lateral movement blast radius graph")
+                summary_rows = state.analytics_engine.get_actor_telemetry_summary()
+                if summary_rows:
+                    top_actor = summary_rows[0]
+                    render_insight(
+                        f"Highest-exposure actor is **{top_actor['Name']}** (Blast Radius `{top_actor['Blast Radius']}`, Stage `{top_actor['Highest Stage']}`).",
+                        "Bipartite centrality measures cross-department reach and unauthorized access edges.",
+                        "Inspect high blast-radius identities and enforce restrictions in **Incident Response**.",
+                        level="warning" if top_actor["Blast Radius"] >= 5.0 else "info",
                     )
-                ]
-            )
-            v_fig.update_layout(
-                paper_bgcolor="#111827",
-                plot_bgcolor="#0B0F19",
-                height=200,
-                margin=dict(l=10, r=10, t=10, b=10),
-                font=dict(color="#94A3B8", size=10),
-            )
-            st.plotly_chart(v_fig, use_container_width=True)
-        else:
-            st.info("No incident audit records yet.")
 
-    # ── Audit Export Buttons ──
-    st.markdown('<div class="soc-section-title">💾 RFC-4180 Compliance Audit Export</div>', unsafe_allow_html=True)
-    e_col1, e_col2, e_col3 = st.columns(3)
+        f1, f2, f3 = st.columns(3)
+        with f1:
+            sel_sev = st.pills("Severity", ["Critical", "High", "Medium", "Low"], default=["Critical", "High", "Medium", "Low"], selection_mode="multi", key="tm_sev")
+        with f2:
+            depts = sorted({e.actor_dept for e in state.events if e.actor_dept})
+            sel_depts = st.multiselect("Department", depts, default=depts, key="tm_dept")
+        with f3:
+            kw = st.text_input("Filter telemetry", placeholder="Actor, asset, scenario...", key="tm_kw")
 
-    with e_col1:
-        if state.events:
-            ev_csv = make_csv_bytes(state.events_as_records())
-            st.download_button(
-                label="⬇ Export Telemetry CSV",
-                data=ev_csv,
-                file_name=f"sentinel_telemetry_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
-        else:
-            st.button("⬇ Export Telemetry CSV", disabled=True, use_container_width=True)
+        filtered_ev = [
+            e for e in reversed(state.events)
+            if (not sel_sev or e.risk_level.value in sel_sev)
+            and (not sel_depts or e.actor_dept in sel_depts)
+            and (not kw or kw.lower() in f"{e.event_id} {e.actor_name} {e.asset_name} {e.scenario_id}".lower())
+        ]
+        ev_table = [
+            {
+                "Event ID": e.event_id,
+                "Time": e.timestamp.strftime("%H:%M:%S"),
+                "Actor": e.actor_name,
+                "Action": e.action.value,
+                "Asset": e.asset_name,
+                "Score": e.risk_score,
+                "Policy Band": risk_band_label(e.risk_score),
+                "Decision": short_decision(e.decision.value),
+                "Bayesian": f"{e.bayesian_posterior * 100:.0f}%",
+            }
+            for e in filtered_ev
+        ]
+        st.dataframe(pd.DataFrame(ev_table), hide_index=True, width="stretch", alt="Filtered security telemetry table")
+        render_insight(
+            f"Showing {len(filtered_ev)} event(s) classified across `<30 Hold`, `30-60 Flagged`, and `>60 Blocked` bands.",
+            "Every event records matched rules, Z-score anomaly context, and Bayesian posterior probability.",
+            "Select an event below to inspect rule rationale.",
+        )
 
-    with e_col2:
-        if state.incidents:
-            inc_csv = make_csv_bytes(state.incidents_as_records())
-            st.download_button(
-                label="⬇ Export Incidents CSV",
-                data=inc_csv,
-                file_name=f"sentinel_incidents_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
-        else:
-            st.button("⬇ Export Incidents CSV", disabled=True, use_container_width=True)
+        if filtered_ev:
+            with st.container(border=True):
+                st.subheader("Forensic event inspector", icon=":material/troubleshoot:")
+                ev_map = {e.event_id: e for e in filtered_ev}
+                picked_id = st.selectbox(
+                    "Select event",
+                    list(ev_map.keys()),
+                    format_func=lambda eid: f"{eid} [{ev_map[eid].risk_score}/100] — {ev_map[eid].actor_name}",
+                    key="tm_inspect",
+                )
+                ev = ev_map[picked_id]
+                with st.grid(3, gap="small"):
+                    st.metric("Risk score", f"{ev.risk_score}/100", border=True)
+                    st.metric("Bayesian risk", f"{ev.bayesian_posterior * 100:.1f}%", border=True)
+                    st.metric("Policy band", risk_band_label(ev.risk_score), border=True)
+                for r in ev.reasons:
+                    st.markdown(f"- {r}")
 
-    with e_col3:
-        if state.handoffs:
-            hnd_csv = make_csv_bytes(state.handoffs_as_records())
-            st.download_button(
-                label="⬇ Export Agent Handoffs CSV",
-                data=hnd_csv,
-                file_name=f"sentinel_handoffs_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
-        else:
-            st.button("⬇ Export Agent Handoffs CSV", disabled=True, use_container_width=True)
 
-# ════════════════════════════════════════════════════════════════════
-#  TAB 8: SYSTEM ARCHITECTURE & VIVA DEFENSE GUIDE
-# ════════════════════════════════════════════════════════════════════
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 7: SECURITY ANALYTICS
+# ═════════════════════════════════════════════════════════════════════════════
 
-with tab_docs:
-    st.markdown('<div class="soc-section-title">📖 Architecture, Methodology &amp; Viva Defense Guide</div>', unsafe_allow_html=True)
+elif active_page == "Security Analytics":
+    m = state.metrics
+    with st.grid(4, gap="medium"):
+        st.metric("Precision", f"{m.precision * 100:.1f}%", border=True)
+        st.metric("Recall", f"{m.recall * 100:.1f}%", border=True)
+        st.metric("F1-score", f"{m.f1_score:.3f}", border=True)
+        st.metric("False positive rate", f"{m.false_positive_rate * 100:.1f}%", border=True)
 
-    st.markdown(
-        """
-        ### 1. Conceptual Distinction: Threat Actors vs. Software Agents
-        - **Cybersecurity Threat Actor (Domain Persona):** Fictional human profile defining who might attack an organization, their motive, access level, and tactics (e.g. Malicious Insider, Negligent Handler, Cybercriminal).
-        - **Software Multi-Agent (Engineering Component):** Dedicated Python software modules collaborating through formal lifecycle contracts (Orchestrator, Generator, Analyst, Responder, Reviewer).
-
-        ### 2. Multi-Agent Pipeline Graph
-        ```
-        [Simulation Orchestrator]
-                   │
-                   ▼ (Task Dispatch: Run ID & Correlation ID)
-        ┌──────────────────────────────────────────────┐
-        │ [Employee Agent]   OR   [Threat Actor Agent] │
-        └──────────────────────────────────────────────┘
-                   │
-                   ▼ (Observable Handoff: Raw Telemetry)
-        [Security Analyst Agent] (Deterministic Rule Scoring & Sequence Correlation)
-                   │
-                   ▼ (Observable Handoff: Escalated Alerts)
-        [Incident Response Agent] (Simulated Playbook Execution & State Snapshots)
-                   │
-                   ▼ (Observable Handoff: Containment Tickets)
-        [Audit / Reviewer Agent] (Quality Verification, Proportionality & False-Positive Audit)
-                   │
-                   ▼
-        [Simulation State Manager] & [Evaluation Metrics Engine]
-        ```
-
-        ### 3. Viva Presentation Questions & Answers
-        - **Q: Why deterministic rule-based analysis instead of generative AI or deep learning?**
-          - *Answer:* In enterprise cybersecurity, auditability, deterministic explainability, and zero hallucination risk are paramount. Security teams need to know exactly which rule triggered, what points were assigned, and what evidence backed the alert.
-        - **Q: How does SENTINEL prevent false positives on legitimate overtime?**
-          - *Answer:* The Off-Hours rule contributes only +10 points (Low severity). Access to authorized files outside business hours is allowed and flagged for review, never blocked. Only unauthorized attempts or anomalous bulk operations escalate to High/Critical.
-        - **Q: What safety boundaries exist in the simulator?**
-          - *Answer:* 100% in-memory simulation. No real system credentials, host files, external networks, or operating system accounts are touched. All containment actions operate exclusively on Python simulation state objects.
-        """
+    render_insight(
+        f"Evaluated {m.total_events} events: Precision {m.precision*100:.1f}%, Recall {m.recall*100:.1f}%, F1 {m.f1_score:.3f}.",
+        "Metrics combine deterministic rules, `<30` Zero-Trust holds, and `>60` access blocks against scenario ground truth.",
+        "Adjust cutoff parameters below to run sensitivity simulations without modifying live data.",
     )
 
-    st.markdown("---")
-    st.caption(f"SENTINEL v3.0 // Autonomous Security Operations & Multi-Agent Insider Threat Simulator // {TOTAL_SCENARIOS} Scenarios // Pure Python Offline Architecture")
+    col_def, col_cm = st.columns(2)
+    with col_def:
+        with st.container(border=True):
+            st.subheader("Defense mechanism activations")
+            def_counts: Dict[str, int] = {}
+            for c in state.agent_comms:
+                for d in c.defenses_triggered:
+                    def_counts[d] = def_counts.get(d, 0) + 1
+            if def_counts:
+                fig_d = go.Figure(
+                    data=[go.Bar(x=list(def_counts.values()), y=list(def_counts.keys()), orientation="h", marker=dict(color="#38BDF8"))]
+                )
+                fig_d.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#0B1120", height=270, margin=dict(l=10, r=10, t=10, b=10), font=dict(color="#94A3B8", size=11))
+                st.plotly_chart(fig_d, width="stretch", alt="Defense mechanism activation counts")
+            else:
+                st.caption("No defensive triggers recorded yet.")
+
+    with col_cm:
+        with st.container(border=True):
+            st.subheader("Ground-truth confusion matrix")
+            cm_df = pd.DataFrame([
+                {"Actual": "Benign", "Predicted Benign": m.true_negatives, "Predicted Threat": m.false_positives},
+                {"Actual": "Threat", "Predicted Benign": m.false_negatives, "Predicted Threat": m.true_positives},
+            ])
+            st.dataframe(cm_df, hide_index=True, width="stretch", alt="Detection confusion matrix")
+
+    if state.events:
+        with st.container(border=True):
+            st.subheader("What-If sensitivity threshold tuner")
+            t1, t2, t3 = st.columns(3)
+            with t1:
+                s_thr = st.slider("Rule score threshold", 20, 90, 60, step=5, key="sa_thr")
+            with t2:
+                b_thr = st.slider("Bayesian probability cutoff", 0.30, 0.95, 0.70, step=0.05, key="sa_bayes")
+            with t3:
+                f_mode = st.selectbox("Fusion mode", ["Either", "Rule Score Only", "Bayesian Only", "Both (Strict)"], key="sa_mode")
+            tuned = compute_threshold_sensitivity(state.events, s_thr, b_thr, f_mode)
+            with st.grid(4, gap="small"):
+                st.metric("Tuned precision", f"{tuned.precision * 100:.1f}%", border=True)
+                st.metric("Tuned recall", f"{tuned.recall * 100:.1f}%", border=True)
+                st.metric("Tuned F1", f"{tuned.f1_score:.3f}", border=True)
+                st.metric("Tuned FPR", f"{tuned.false_positive_rate * 100:.1f}%", border=True)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 8: INCIDENT RESPONSE
+# ═════════════════════════════════════════════════════════════════════════════
+
+elif active_page == "Incident Response":
+    if not state.incidents:
+        render_insight(
+            "No active incidents or permission issues.",
+            "Tickets are raised automatically for `<30` Zero-Trust Holds and `>60` security violations.",
+            "Run scenarios from **Scenario Explorer** or **Operations control** to populate triage tickets.",
+        )
+    else:
+        for idx, inc in enumerate(reversed(state.incidents)):
+            sev_val = inc.severity.value
+            is_permit = inc.containment_status == "PERMIT_REVIEW_REQUIRED"
+            is_pending = inc.containment_status == "PENDING_APPROVAL"
+            with st.container(border=True):
+                tl, tr = st.columns([3, 2], vertical_alignment="center")
+                with tl:
+                    st.markdown(f"**{inc.incident_id}** · {inc.actor_name} (`{inc.actor_id}`)")
+                    st.caption(f"Trigger `{inc.triggering_event_id}` · Run `{inc.run_id}`")
+                with tr:
+                    with st.container(horizontal=True, horizontal_alignment="right"):
+                        st.badge(sev_val.upper(), color=SEVERITY_BADGE_COLORS.get(sev_val, "blue"))
+                        st.badge(inc.containment_status, color="yellow" if is_permit else ("orange" if is_pending else "blue"))
+                        st.badge(inc.status, color="green")
+
+                st.write(inc.summary)
+                op_note = st.text_input("Operator note", placeholder="Optional SOC analyst triage note...", label_visibility="collapsed", key=f"ir_note_{idx}_{inc.incident_id}")
+                with st.container(horizontal=True):
+                    if is_permit:
+                        if st.button("Permit access", type="primary", key=f"ir_perm_{idx}_{inc.incident_id}", icon=":material/check_circle:"):
+                            orch.ir_agent.triage_incident(inc.incident_id, "permit", state, op_note)
+                            st.rerun()
+                        if st.button("Keep blocked", key=f"ir_deny_{idx}_{inc.incident_id}", icon=":material/block:"):
+                            orch.ir_agent.triage_incident(inc.incident_id, "deny", state, op_note)
+                            st.rerun()
+                    if is_pending:
+                        if st.button("Approve containment", type="primary", key=f"ir_app_{idx}_{inc.incident_id}", icon=":material/check_circle:"):
+                            orch.ir_agent.triage_incident(inc.incident_id, "approve", state, op_note)
+                            st.rerun()
+                        if st.button("Reject action", key=f"ir_rej_{idx}_{inc.incident_id}", icon=":material/cancel:"):
+                            orch.ir_agent.triage_incident(inc.incident_id, "reject", state, op_note)
+                            st.rerun()
+                    if st.button("Investigate", key=f"ir_inv_{idx}_{inc.incident_id}", icon=":material/search:"):
+                        orch.ir_agent.triage_incident(inc.incident_id, "investigate", state, op_note)
+                        st.rerun()
+                    if st.button("Resolve", key=f"ir_res_{idx}_{inc.incident_id}", icon=":material/check:"):
+                        orch.ir_agent.triage_incident(inc.incident_id, "resolve", state, op_note)
+                        st.rerun()
+
+                render_insight(
+                    f"Ticket `{inc.incident_id}` (`{inc.containment_status}`) — Audit Verdict: `{inc.audit_verdict}`.",
+                    inc.reviewer_notes or "Reviewed by Security Analyst, Incident Response, and Audit Reviewer agents.",
+                    "Resolve `<30` authorization holds or `>60` critical containment approvals above.",
+                    level="warning" if (is_permit or is_pending) else "info",
+                )
+
+                with st.expander("Playbook actions & before/after state snapshot", on_change="rerun", key=f"exp_ir_{idx}_{inc.incident_id}") as exp:
+                    if exp.open:
+                        for act in inc.response_actions:
+                            st.markdown(f"- {act}")
+                        sb, sa = st.columns(2)
+                        with sb:
+                            st.json(inc.before_state)
+                        with sa:
+                            st.json(inc.after_state)
+
+    if restricted_actors:
+        with st.container(border=True):
+            st.subheader("Restricted accounts")
+            for emp in restricted_actors:
+                rc1, rc2 = st.columns([3, 1], vertical_alignment="center")
+                with rc1:
+                    st.markdown(f"**{emp.name}** (`{emp.employee_id}`) · {emp.department.value}")
+                with rc2:
+                    if st.button("Lift restriction", key=f"ir_unr_{emp.employee_id}", icon=":material/lock_open:", width="stretch"):
+                        orch.unrestrict_actor(emp.employee_id, state)
+                        st.rerun()
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 9: SIMULATION HISTORY & REPORTS
+# ═════════════════════════════════════════════════════════════════════════════
+
+elif active_page == "Simulation History":
+    rep_tab = st.segmented_control(
+        "Report category",
+        [f"Consolidated Bulk Reports ({len(state.bulk_assessments)})", f"Individual Reports ({len(state.scenario_reports)})"],
+        default=f"Consolidated Bulk Reports ({len(state.bulk_assessments)})",
+        required=True,
+        key="rep_tab_pick",
+        label_visibility="collapsed",
+    )
+
+    if rep_tab.startswith("Consolidated"):
+        if not state.bulk_assessments:
+            render_insight(
+                "No consolidated bulk assessment reports generated yet.",
+                "Consolidated reports are saved to SQLite whenever a bulk simulation run finishes or stops.",
+                "Select scenarios in **Scenario Explorer** and run a batch to inspect and export CSV/Markdown/PDF assessments here.",
+            )
+        else:
+            b_map = {r["assessment_id"]: r for r in state.bulk_assessments}
+            picked_b = st.selectbox(
+                "Select assessment",
+                list(b_map.keys()),
+                format_func=lambda aid: f"{aid} · {b_map[aid]['timestamp']} · {b_map[aid]['total_executed']} runs ({b_map[aid]['detection_rate_pct']}% detected)",
+                key="rep_bulk_pick",
+            )
+            br = b_map[picked_b]
+            with st.grid(4, gap="small"):
+                st.metric("Executed / Selected", f"{br['total_executed']} / {br['total_selected']}", border=True)
+                st.metric("Detection rate", f"{br['detection_rate_pct']}%", border=True)
+                st.metric("Blocked attacks", br["total_blocked"], border=True)
+                st.metric("Unmitigated attacks", br["total_successful_attacks"], border=True)
+
+            with st.container(horizontal=True):
+                st.download_button("Export CSV", reports_to_csv_bytes(br.get("sub_reports", [])), f"{br['assessment_id']}.csv", "text/csv", icon=":material/download:")
+                st.download_button("Export Markdown", bulk_report_to_markdown(br).encode("utf-8"), f"{br['assessment_id']}.md", "text/markdown", icon=":material/description:")
+                st.download_button("Export PDF Report", bulk_report_to_pdf_bytes(br), f"{br['assessment_id']}.pdf", "application/pdf", icon=":material/picture_as_pdf:")
+
+            rc1, rc2 = st.columns(2)
+            with rc1:
+                with st.container(border=True):
+                    st.markdown("**Weak security controls**")
+                    st.write(", ".join(br["weak_security_controls"]) if br["weak_security_controls"] else "None identified — all controls active.")
+                    st.markdown("**Recommended improvements**")
+                    for rec in br["recommended_improvements"]:
+                        st.markdown(f"- {rec}")
+            with rc2:
+                with st.container(border=True):
+                    st.markdown("**Agent participation breakdown**")
+                    ap = br.get("agent_performance", {})
+                    if ap:
+                        st.dataframe(pd.DataFrame([{"Agent": k, "Executions": v} for k, v in ap.items()]), hide_index=True, width="stretch", alt="Agent participation counts")
+
+            if br.get("sub_reports"):
+                st.dataframe(pd.DataFrame(br["sub_reports"]), hide_index=True, width="stretch", alt="Bulk assessment sub-scenario breakdown")
+    else:
+        if not state.scenario_reports:
+            render_insight(
+                "No individual sub-scenario execution reports recorded yet.",
+                "Every individual scenario run persists a complete structured security assessment to SQLite.",
+                "Expand any main scenario category in **Scenario Explorer** and click **Run 1** to generate a report.",
+            )
+        else:
+            s_map = {r["report_id"]: r for r in state.scenario_reports}
+            picked_s = st.selectbox(
+                "Select individual report",
+                list(s_map.keys()),
+                format_func=lambda rid: f"{s_map[rid]['sub_id']} · {s_map[rid]['sub_scenario']} [{s_map[rid]['mode']}] ({s_map[rid]['timestamp']})",
+                key="rep_single_pick",
+            )
+            sr = s_map[picked_s]
+            with st.container(border=True):
+                st.subheader(f"{sr['sub_id']} — {sr['sub_scenario']} ({sr['mode']})")
+                st.markdown(
+                    f"- **Main Scenario:** {sr['main_scenario']} (`{sr['domain']}`)\n"
+                    f"- **Difficulty:** `{sr.get('difficulty', 'High')}` · **Attack Objective:** {sr['attack_objective']}\n"
+                    f"- **Agents Involved:** {', '.join(sr.get('agents_involved', []))}\n"
+                    f"- **Detection Time:** `{sr.get('detection_time_ms', 0.0)} ms` · **Risk Assessment:** {sr.get('risk_assessment', '')}\n"
+                    f"- **Security Mechanisms Triggered:** `{', '.join(sr.get('security_mechanisms_triggered', [])) or 'None'}`\n"
+                    f"- **Actions Blocked:** {', '.join(sr.get('actions_blocked', [])) or 'None'}\n"
+                    f"- **Simulated Data Exposure:** {sr.get('simulated_data_exposure', '')}\n"
+                    f"- **Final Recommendations:** {sr.get('final_recommendations', '')}"
+                )
+                st.markdown("**Execution Timeline**")
+                for step in sr.get("execution_timeline", []):
+                    st.markdown(f"- {step}")
+            with st.container(horizontal=True):
+                st.download_button(
+                    "Export All Reports CSV",
+                    reports_to_csv_bytes([{k: str(v) for k, v in r.items() if k != "execution_timeline"} for r in state.scenario_reports]),
+                    "sentinel_individual_reports.csv",
+                    "text/csv",
+                    icon=":material/download:",
+                )
+                st.download_button(
+                    "Export Selected PDF Report",
+                    single_report_to_pdf_bytes(sr),
+                    f"{sr['sub_id']}_{sr['report_id']}.pdf",
+                    "application/pdf",
+                    icon=":material/picture_as_pdf:",
+                )
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 10: AUDIT LOGS
+# ═════════════════════════════════════════════════════════════════════════════
+
+elif active_page == "Audit Logs":
+    with st.container(border=True):
+        st.subheader("Persistent audit log & SQLite browser", icon=":material/receipt_long:")
+        c_dl, c_tbl, c_lim = st.columns([1, 2, 1], vertical_alignment="bottom")
+        with c_dl:
+            try:
+                st.download_button("Download sentinel.db", db.export_bytes(), f"sentinel_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db", "application/x-sqlite3", width="stretch", icon=":material/download:")
+            except Exception as exc:
+                st.warning(f"Export unavailable: {exc}")
+        with c_tbl:
+            sel_tbl = st.selectbox("Database table", list(ALLOWED_TABLES), index=7, key="aud_tbl")
+        with c_lim:
+            lim = st.number_input("Max rows", 10, 500, 50, step=10, key="aud_lim")
+
+        rows = db.query_table(sel_tbl, limit=int(lim))
+        if rows:
+            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", alt=f"SQLite table {sel_tbl}")
+        else:
+            st.caption(f"Table `{sel_tbl}` currently contains 0 rows.")
+
+    with st.expander("Read-only SQL query console", on_change="rerun", key="exp_aud_sql") as s_exp:
+        if s_exp.open:
+            default_sql = "SELECT timestamp, sub_id, main_scenario, mode, risk_score, detected, blocked\nFROM scenario_reports\nORDER BY seq_id DESC\nLIMIT 25;"
+            sql_in = st.text_area("SELECT query", value=default_sql, height=95, key="aud_sql_txt")
+            if st.button("Run SQL", key="aud_sql_btn", icon=":material/play_arrow:"):
+                try:
+                    cols, qrows = db.execute_readonly_sql(sql_in, max_rows=200)
+                    if qrows:
+                        st.dataframe(pd.DataFrame(qrows, columns=cols), hide_index=True, width="stretch", alt="Read-only SQL output")
+                    else:
+                        st.caption("Query returned 0 rows.")
+                except Exception as err:
+                    st.error(f"SQL error: {err}")
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  PAGE 11: SECURITY CONFIGURATION
+# ═════════════════════════════════════════════════════════════════════════════
+
+else:
+    with st.container(border=True):
+        st.subheader("13 Enterprise & AI security defenses", icon=":material/shield_lock:")
+        p1, p2 = st.columns(2)
+        with p1:
+            if st.button("Enable all 13 defenses (Hardened)", type="primary", width="stretch", key="cfg_all_on"):
+                for attr in sec_cfg.to_dict():
+                    setattr(sec_cfg, attr, True)
+                state.add_security_audit("CONFIG", "Operator", "ENABLE_ALL_DEFENSES", "13/13_ACTIVE", "All 13 defenses enabled")
+                st.rerun()
+        with p2:
+            if st.button("Disable all defenses (Vulnerable test mode)", width="stretch", key="cfg_all_off"):
+                for attr in sec_cfg.to_dict():
+                    setattr(sec_cfg, attr, False)
+                state.add_security_audit("CONFIG", "Operator", "DISABLE_ALL_DEFENSES", "0/13_ACTIVE", "Vulnerable testing mode enabled")
+                st.rerun()
+
+        c_l, c_r = st.columns(2)
+        with c_l:
+            sec_cfg.zero_trust = st.toggle("Zero Trust Architecture", value=sec_cfg.zero_trust, key="tog_zt")
+            sec_cfg.rbac = st.toggle("Role-Based Access Control (RBAC)", value=sec_cfg.rbac, key="tog_rbac")
+            sec_cfg.least_privilege = st.toggle("Least Privilege Access", value=sec_cfg.least_privilege, key="tog_lp")
+            sec_cfg.agent_auth = st.toggle("Agent Authentication (HMAC-SHA256)", value=sec_cfg.agent_auth, key="tog_auth")
+            sec_cfg.prompt_injection_detection = st.toggle("Prompt Injection Detection", value=sec_cfg.prompt_injection_detection, key="tog_pi")
+            sec_cfg.data_classification = st.toggle("Data Classification", value=sec_cfg.data_classification, key="tog_dc")
+            sec_cfg.data_redaction = st.toggle("Data Redaction", value=sec_cfg.data_redaction, key="tog_red")
+        with c_r:
+            sec_cfg.comm_validation = st.toggle("Communication Validation", value=sec_cfg.comm_validation, key="tog_cv")
+            sec_cfg.agent_isolation = st.toggle("Agent Isolation", value=sec_cfg.agent_isolation, key="tog_ai")
+            sec_cfg.human_approval = st.toggle("Human-in-the-Loop Approval", value=sec_cfg.human_approval, key="tog_ha")
+            sec_cfg.audit_logging = st.toggle("Audit Logging", value=sec_cfg.audit_logging, key="tog_al")
+            sec_cfg.anomaly_detection = st.toggle("Anomaly Detection", value=sec_cfg.anomaly_detection, key="tog_ad")
+            sec_cfg.policy_enforcement = st.toggle("Security Policy Enforcement", value=sec_cfg.policy_enforcement, key="tog_pe")
+
+        disabled_list = [k for k, v in sec_cfg.to_dict().items() if not v]
+        render_insight(
+            f"**{sec_cfg.enabled_count()}/13** defensive controls are active; disabled: `{', '.join(disabled_list) or 'None'}`.",
+            "Attack vs Defence simulations actively enforce every enabled control while Attack Only tests unmitigated exposure.",
+            "Toggle individual controls to compare vulnerability detection and containment in **Scenario Explorer** or **Attack Simulation**.",
+            level="warning" if disabled_list else "success",
+        )

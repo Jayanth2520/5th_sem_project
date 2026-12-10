@@ -142,9 +142,12 @@ class SecurityAnalystAgent(BaseSentinelAgent):
                         if final_ev.risk_score >= THRESHOLD_CRITICAL:
                             final_ev.risk_level = RiskLevel.CRITICAL
                             final_ev.decision = Decision.BLOCKED
-                        elif final_ev.risk_score >= THRESHOLD_HIGH:
+                        elif final_ev.risk_score > 60:
                             final_ev.risk_level = RiskLevel.HIGH
                             final_ev.decision = Decision.BLOCKED
+                        elif final_ev.risk_score >= THRESHOLD_HIGH:
+                            final_ev.risk_level = RiskLevel.HIGH
+                            final_ev.decision = Decision.FLAGGED
 
                         final_ev.reasons.append(
                             "Multi-Stage Killchain Correlated: Sequence of reconnaissance, staging, and transfer detected across correlation chain."
@@ -195,5 +198,5 @@ class SecurityAnalystAgent(BaseSentinelAgent):
 
     @staticmethod
     def should_escalate(event: SimulationEvent) -> bool:
-        """Return True if the event risk level warrants incident escalation."""
-        return event.risk_level in (RiskLevel.HIGH, RiskLevel.CRITICAL)
+        """Return True if event warrants IR ticket (score < 30 permission review or score >= 50)."""
+        return event.risk_score < 30 or event.risk_level in (RiskLevel.HIGH, RiskLevel.CRITICAL)

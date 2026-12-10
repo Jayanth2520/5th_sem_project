@@ -99,11 +99,11 @@ check("Engineer can access Engineering asset", alice.can_access_asset(ASSETS["AS
 check("Engineer cannot access HR Top Secret asset", not alice.can_access_asset(ASSETS["ASSET-HR-001"]))
 check("CEO can access all assets", all(ceo.can_access_asset(a) for a in get_all_assets()))
 
-# 2 - Permitted access
-section("2. Scoring: Permitted Access Is Low Risk")
+# 2 - Permitted access (Zero-Trust <30 policy)
+section("2. Scoring: Low-Risk Access (<30) Triggers Zero-Trust Hold & Permit Issue")
 s = calculate_risk(make_event())
 check("Risk level Low/Medium", s.risk_level in (RiskLevel.LOW, RiskLevel.MEDIUM), describe(s))
-check("Decision not Blocked", s.decision in (Decision.ALLOWED, Decision.FLAGGED), describe(s))
+check("Score < 30 triggers Zero-Trust Hold (Blocked pending permission)", s.decision == Decision.BLOCKED and s.evidence.get("requires_permission_review"), describe(s))
 check("Score < 50", s.risk_score < 50, describe(s))
 
 # 3 - Unauthorized access
@@ -231,8 +231,8 @@ check("High-risk KPI matches High/Critical events",
 check("Blocked KPI matches Blocked decisions",
       state_d.blocked_attempts == sum(1 for e in state_d.events if e.decision == Decision.BLOCKED),
       f"KPI {state_d.blocked_attempts}")
-check("Every High/Critical event has an incident",
-      len(state_d.incidents) == sum(1 for e in state_d.events if e.risk_score >= 50),
+check("Every <30 hold or >=50 High/Critical event has an incident",
+      len(state_d.incidents) == sum(1 for e in state_d.events if e.risk_score >= 50 or e.risk_score < 30),
       f"{len(state_d.incidents)} incidents")
 if state_d.events:
     mean = sum(e.risk_score for e in state_d.events) / len(state_d.events)
@@ -326,11 +326,12 @@ ev_neg, inc_neg = orch_inst.run_scenario("negligent_policy_spill", test_state_ne
 check("Negligent policy spill generates events", len(ev_neg) == 1)
 check("Negligent spill actor profile is PROF-NEG-01", ev_neg[0].actor_profile_id == "PROF-NEG-01")
 
-# Benign exception
+# Benign exception (<30 raises Permit Review issue instead of silent allow)
 ev_ben, inc_ben = orch_inst.run_scenario("benign_exception", test_state_new)
 check("Benign exception generates events", len(ev_ben) == 1)
 check("Benign exception actor profile is PROF-BEN-01", ev_ben[0].actor_profile_id == "PROF-BEN-01")
-check("Benign exception is allowed", ev_ben[0].decision != Decision.BLOCKED)
+check("Benign exception (<30) raises Permit Review issue", bool(inc_ben) and inc_ben[0].containment_status == "PERMIT_REVIEW_REQUIRED")
+check("Operator Permit action allows benign exception", orch_inst.ir_agent.triage_incident(inc_ben[0].incident_id, "permit", test_state_new, "Approved overtime") and ev_ben[0].decision == Decision.ALLOWED)
 
 # Multi-stage attack chain
 ev_multi, inc_multi = orch_inst.run_scenario("multi_stage_chain", test_state_new)
@@ -361,6 +362,193 @@ check("Metrics calculates recall >= 0.0", metrics.recall >= 0.0)
 check("Metrics calculates F1 score >= 0.0", metrics.f1_score >= 0.0)
 check("Metrics calculates FPR between 0 and 1", 0.0 <= metrics.false_positive_rate <= 1.0)
 check("Simulation metrics summary string exists", bool(metrics.summary_str()))
+
+# ════════════════════════════════════════════════════════════
+# 20. SQLite Database Persistence & Round-Trip
+# ════════════════════════════════════════════════════════════
+section("20. SQLite Database Persistence & Round-Trip")
+from simulation.database import SentinelDatabase
+
+db_mem = SentinelDatabase(":memory:")
+db_state = SimulationState(db=db_mem, auto_load=True)
+db_orch = SentinelOrchestrator()
+ev_db, inc_db = db_orch.run_scenario("multi_stage_chain", db_state)
+counts = db_mem.get_table_counts()
+check("SQLite persists events", counts["events"] == len(db_state.events) and counts["events"] > 0, f"{counts['events']} events")
+check("SQLite persists incidents", counts["incidents"] == len(db_state.incidents) and counts["incidents"] > 0, f"{counts['incidents']} incidents")
+check("SQLite persists handoffs", counts["handoffs"] == len(db_state.handoffs) and counts["handoffs"] > 0, f"{counts['handoffs']} handoffs")
+check("SQLite persists simulation runs", counts["simulation_runs"] >= 1, f"{counts['simulation_runs']} runs")
+check("SQLite persists actor states", counts["actor_state"] >= 1, f"{counts['actor_state']} actors")
+
+# Hydrate a brand new SimulationState from the same DB (simulates app restart)
+reloaded_state = SimulationState(db=db_mem, auto_load=True)
+check("Reloaded state restores all events", len(reloaded_state.events) == len(db_state.events))
+check("Reloaded state restores all incidents", len(reloaded_state.incidents) == len(db_state.incidents))
+check("Reloaded state restores audit verdicts",
+      all(r.audit_verdict == o.audit_verdict for r, o in zip(reloaded_state.incidents, db_state.incidents)))
+check("Reloaded state restores final event decisions",
+      all(r.decision == o.decision for r, o in zip(reloaded_state.events, db_state.events)))
+
+# Read-only SQL query check
+cols, rows = db_mem.execute_readonly_sql("SELECT event_id, risk_score FROM events ORDER BY seq_id ASC")
+check("Read-only SELECT query returns persisted rows", len(rows) == len(db_state.events) and "event_id" in cols)
+
+# Reject mutating SQL in read-only console
+mut_blocked = False
+try:
+    db_mem.execute_readonly_sql("DELETE FROM events")
+except Exception:
+    mut_blocked = True
+check("Read-only SQL rejects mutating statements", mut_blocked)
+
+# Reset clears SQLite tables too
+reloaded_state.reset()
+counts_after = db_mem.get_table_counts()
+check("Reset clears SQLite database tables",
+      counts_after["events"] == 0 and counts_after["incidents"] == 0 and counts_after["handoffs"] == 0)
+db_mem.close()
+
+# ════════════════════════════════════════════════════════════
+# 21. Enhanced Simulator: 125-Scenario Catalog, Live Tick, Custom Lab & Triage
+# ════════════════════════════════════════════════════════════
+section("21. Enhanced Simulator & 125-Scenario Coverage")
+from simulation.audit_engine import compute_threshold_sensitivity
+from simulation.scenarios_library import SCENARIO_CATALOG, TOTAL_SCENARIOS
+from simulation.scoring_engine import RULES_CATALOG
+
+check("Catalog contains at least 125 scenarios", TOTAL_SCENARIOS >= 125 and len(SCENARIO_CATALOG) == TOTAL_SCENARIOS, f"{TOTAL_SCENARIOS} scenarios")
+referenced_rules = {rid for s in SCENARIO_CATALOG.values() for rid in s.expected_rule_matches}
+check("All scenario rule IDs exist in RULES_CATALOG", referenced_rules.issubset(set(RULES_CATALOG.keys())))
+
+enh_orch = SentinelOrchestrator()
+fp_hits = 0
+for sid, spec in SCENARIO_CATALOG.items():
+    sc_state = SimulationState()
+    evs, _ = enh_orch.run_scenario(sid, sc_state)
+    if spec.is_false_positive and any(e.risk_level in HIGH for e in evs):
+        fp_hits += 1
+check("Zero High/Critical false positives across all FP control scenarios", fp_hits == 0, f"FP hits={fp_hits}")
+
+lab_state = SimulationState()
+c_evs, c_incs = enh_orch.run_custom_event(
+    "EMP005", "ASSET-HR-001", ActionType.TRANSFER, lab_state,
+    hour_of_day=2, bytes_transferred_kb=45000.0, force_unauthorized=True,
+)
+check("Custom lab event triggers high-risk scoring and incident", len(c_evs) == 1 and c_evs[0].risk_score >= 75 and len(c_incs) == 1)
+check("SOC triage transitions incident status", enh_orch.ir_agent.triage_incident(c_incs[0].incident_id, "investigate", lab_state, "Investigating"))
+check("Unrestrict actor clears simulation lock", enh_orch.unrestrict_actor("EMP005", lab_state) and not EMPLOYEES["EMP005"].is_restricted)
+
+camp = None
+tick_events = 0
+for _ in range(4):
+    te, _, t_label, camp = enh_orch.run_live_tick(lab_state, attack_probability=0.5, active_campaign=camp)
+    tick_events += len(te)
+check("Live streaming ticks generate events cleanly", tick_events >= 4)
+
+tuned_m = compute_threshold_sensitivity(lab_state.events, score_threshold=45, bayesian_threshold=0.65, fusion_mode="Either")
+check("What-if threshold sensitivity evaluates all events", tuned_m.total_events == len(lab_state.events))
+
+# ════════════════════════════════════════════════════════════
+# 22. Multi-Agent AI Attacks, 8 Defenses, Human Approval & Audit Persistence
+# ════════════════════════════════════════════════════════════
+section("22. AI Agent Attacks, Defenses & Audit Persistence")
+from simulation.security_defenses import SecurityPolicyConfig
+
+db_sec = SentinelDatabase(":memory:")
+sec_state = SimulationState(db=db_sec, auto_load=True)
+sec_orch = SentinelOrchestrator()
+
+for atk in (
+    "prompt_injection",
+    "privilege_escalation",
+    "data_leakage",
+    "unauthorized_tool",
+    "malicious_agent_comm",
+    "insider_threat",
+):
+    res = sec_orch.run_ai_attack_simulation(atk, sec_state)
+    check(f"AI Attack '{atk}' detected when defenses ON", res["detected"], res["outcome_label"])
+    check(f"AI Attack '{atk}' does not succeed unmitigated when defenses ON", not res["succeeded"], res["outcome_label"])
+
+leak_comms = [c for c in sec_state.agent_comms if c.attack_type == "Data Leakage"]
+check("Data Leakage redacts sensitive tokens", bool(leak_comms) and "[REDACTED:" in leak_comms[0].sanitized_payload)
+
+# Human approval gate & operator sign-off
+pending_incs = [i for i in sec_state.incidents if i.containment_status == "PENDING_APPROVAL"]
+check("Human Approval Gate queues critical incidents", len(pending_incs) >= 1, f"{len(pending_incs)} pending")
+if pending_incs:
+    target_inc = pending_incs[0]
+    ok_app = sec_orch.ir_agent.triage_incident(target_inc.incident_id, "approve", sec_state, "Approved in test")
+    check("Operator approval transitions incident to CONTAINED_SIMULATED", ok_app and target_inc.containment_status == "CONTAINED_SIMULATED")
+
+# Vulnerable mode test: disabling defenses lets malicious comm & unauth tool succeed unmitigated
+vuln_state = SimulationState(security_config=SecurityPolicyConfig(
+    zero_trust=False, rbac=False, least_privilege=False, agent_auth=False,
+    data_redaction=False, prompt_injection_detection=False, comm_validation=False, human_approval=False,
+))
+vuln_res = sec_orch.run_ai_attack_simulation("malicious_agent_comm", vuln_state)
+check("Disabling defenses allows unmitigated attack simulation", vuln_res["succeeded"], vuln_res["outcome_label"])
+
+# Persistence round-trip for agent_comms and security_audit_logs
+sec_counts = db_sec.get_table_counts()
+check("SQLite persists agent_comms", sec_counts["agent_comms"] == len(sec_state.agent_comms) and sec_counts["agent_comms"] > 0)
+check("SQLite persists security_audit_logs", sec_counts["security_audit_logs"] > 0)
+reloaded_sec = SimulationState(db=db_sec, auto_load=True)
+check("Reloaded state restores agent_comms", len(reloaded_sec.agent_comms) == len(sec_state.agent_comms))
+check("Reloaded state restores security_audit_logs", len(reloaded_sec.security_audit_logs) == len(sec_state.security_audit_logs))
+db_sec.close()
+
+# ════════════════════════════════════════════════════════════
+# 23. Enterprise 50 Main / 750 Sub-Scenarios, Bulk Engine & Reports
+# ════════════════════════════════════════════════════════════
+section("23. Enterprise 750-Scenario Engine, 3 Modes & Bulk Reports")
+from simulation.enterprise_catalog import (
+    DOMAINS, MAIN_SCENARIOS, SUB_SCENARIOS, TOTAL_MAIN_SCENARIOS, TOTAL_SUB_SCENARIOS, filter_sub_scenarios,
+)
+from simulation.scenario_engine import (
+    bulk_report_to_markdown, bulk_report_to_pdf_bytes, cancel_pending_in_session, create_bulk_session,
+    reports_to_csv_bytes, run_sub_scenario, single_report_to_pdf_bytes, step_bulk_session,
+)
+
+check("Catalog has >= 50 main scenarios", TOTAL_MAIN_SCENARIOS >= 50, f"{TOTAL_MAIN_SCENARIOS} mains")
+check("Catalog has >= 750 sub-scenarios", TOTAL_SUB_SCENARIOS >= 750, f"{TOTAL_SUB_SCENARIOS} subs")
+check("Every main scenario has >= 15 sub-scenarios", all(len(m.sub_scenarios) >= 15 for m in MAIN_SCENARIOS.values()))
+check("All 7 domains populated", len(DOMAINS) == 7)
+check("All sub-scenarios have complete metadata", all(
+    s.description and s.attack_objective and s.initial_conditions and s.agents_involved and s.execution_workflow
+    for s in SUB_SCENARIOS.values()
+))
+check("Filter by Prompt Injection returns >= 15 items", len(filter_sub_scenarios(search="Prompt Injection")) >= 15)
+
+ent_db = SentinelDatabase(":memory:")
+ent_state = SimulationState(db=ent_db, auto_load=True)
+ent_orch = SentinelOrchestrator()
+
+r_atk = run_sub_scenario("MS01-S01", ent_orch, ent_state, mode="Attack Only")
+r_def = run_sub_scenario("MS01-S01", ent_orch, ent_state, mode="Defence Only")
+r_avd = run_sub_scenario("MS01-S01", ent_orch, ent_state, mode="Attack vs Defence")
+check("Attack Only succeeds in isolated mode", r_atk["attack_succeeded"] is True)
+check("Defence Only verifies readiness cleanly", r_def["blocked"] is True and not r_def["attack_succeeded"])
+check("Attack vs Defence detects and blocks MS01-S01", r_avd["detected"] is True and r_avd["blocked"] is True)
+
+batch_ids = [s.sub_id for s in list(SUB_SCENARIOS.values())[:12]]
+bsess = create_bulk_session(batch_ids, mode="Attack vs Defence", strategy="Parallel", batch_size=6, max_workers=3)
+while step_bulk_session(bsess, ent_orch, ent_state):
+    pass
+check("Parallel bulk assessment completes all 12 scenarios", bsess.status == "COMPLETED" and bsess.final_assessment["total_executed"] == 12)
+check(
+    "Markdown, CSV, and PDF exports work",
+    len(bulk_report_to_markdown(bsess.final_assessment)) > 100
+    and len(reports_to_csv_bytes(bsess.final_assessment["sub_reports"])) > 50
+    and bulk_report_to_pdf_bytes(bsess.final_assessment).startswith(b"%PDF-1.4")
+    and single_report_to_pdf_bytes(r_avd).startswith(b"%PDF-1.4"),
+)
+
+ent_counts = ent_db.get_table_counts()
+check("SQLite persists scenario_reports and bulk_assessments", ent_counts["scenario_reports"] == 15 and ent_counts["bulk_assessments"] == 1)
+ent_reloaded = SimulationState(db=ent_db, auto_load=True)
+check("Reloaded state restores scenario_reports & bulk_assessments", len(ent_reloaded.scenario_reports) == 15 and len(ent_reloaded.bulk_assessments) == 1)
+ent_db.close()
 
 # Summary
 section("TEST SUMMARY")

@@ -12,4 +12,7 @@ Thumbs.db
 *.zip
 *.bak
 data/*.log
+data/*.db
+data/*.db-wal
+data/*.db-shm
 .streamlit/secrets.toml

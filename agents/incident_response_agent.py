@@ -124,16 +124,18 @@ class IncidentResponseAgent(BaseSentinelAgent):
         auto_restrict: bool = True,
     ) -> Optional[Incident]:
         """
-        Create an incident for a high/critical risk event.
-        Returns the created Incident, or None if the event is below threshold.
+        Enforce policy thresholds:
+        - score < 30: block under Zero-Trust and raise Permission Review issue (permit or not?)
+        - 30 <= score <= 60: flag for monitoring (creates monitoring incident if >= 50)
+        - score > 60: hard-block access and raise High/Critical containment incident
         """
-        if event.risk_level not in (RiskLevel.HIGH, RiskLevel.CRITICAL):
+        is_zero_trust_hold = event.risk_score < 30
+        is_hard_block = event.risk_score > 60
+        is_mid_alert = 50 <= event.risk_score <= 60
+
+        if not (is_zero_trust_hold or is_hard_block or is_mid_alert):
             return None
 
-        # Build response actions from playbook (legacy tag, then category/action mapping)
-        actions = self._select_playbook(event)
-
-        # Capture Before State Snapshot
         employee = EMPLOYEES.get(event.actor_id)
         before_state: Dict[str, object] = {
             "actor_id": event.actor_id,
@@ -143,39 +145,79 @@ class IncidentResponseAgent(BaseSentinelAgent):
             "department": employee.department.value if employee else "Unknown",
         }
 
-        # Containment execution (in simulation memory only)
-        after_restricted = employee.is_restricted if employee else False
-        containment_status = "CONTAINED_SIMULATED"
-
-        spec = SCENARIO_CATALOG.get(event.scenario_id)
-        is_fp_context = (
-            (event.scenario_tag in ("benign_exception", "after_hours_access") and event.actor_profile_id == "PROF-BEN-01")
-            or (spec is not None and spec.is_false_positive)
-        )
-
-        if is_fp_context:
-            containment_status = "EXCEPTION_LOGGED"
-        elif auto_restrict and event.risk_level == RiskLevel.CRITICAL:
-            if employee and not employee.is_restricted:
-                employee.is_restricted = True
-                after_restricted = True
-                actions.append(
-                    f"[SIM] Actor account '{event.actor_name}' marked as RESTRICTED "
-                    f"within the simulation environment."
-                )
+        if is_zero_trust_hold:
+            actions = [
+                f"[ZERO-TRUST <30] Access temporarily blocked for {event.actor_name} (risk score {event.risk_score}/100 < 30).",
+                "[ISSUE RAISED] Permission decision required: should this access be permitted or kept blocked?",
+            ]
+            containment_status = "PERMIT_REVIEW_REQUIRED"
+            after_restricted = employee.is_restricted if employee else False
+            summary_txt = (
+                f"PERMISSION ISSUE [Score {event.risk_score}/100 < 30] | "
+                f"Actor: {event.actor_name} ({event.actor_role}) | "
+                f"Action: {event.action.value} on '{event.asset_name}' [{event.asset_classification}] | "
+                f"Question: Should this access be permitted or kept blocked?"
+            )
+            event.decision = Decision.BLOCKED
+            after_state: Dict[str, object] = {
+                "actor_id": event.actor_id,
+                "actor_name": event.actor_name,
+                "is_restricted": after_restricted,
+                "containment_status": containment_status,
+                "requires_permission_review": True,
+                "requires_human_approval": False,
+                "session_terminated": False,
+                "access_token_revoked": False,
+                "bayesian_posterior": event.bayesian_posterior,
+                "kill_chain_stage": event.kill_chain_stage,
+            }
         else:
-            containment_status = "MONITORED_SIMULATED"
+            actions = self._select_playbook(event)
+            after_restricted = employee.is_restricted if employee else False
+            containment_status = "CONTAINED_SIMULATED"
 
-        after_state: Dict[str, object] = {
-            "actor_id": event.actor_id,
-            "actor_name": event.actor_name,
-            "is_restricted": after_restricted,
-            "containment_status": containment_status,
-            "session_terminated": True if (event.risk_level == RiskLevel.CRITICAL and not is_fp_context) else False,
-            "access_token_revoked": True if (event.is_contractor or "contractor" in event.scenario_tag.lower()) else False,
-            "bayesian_posterior": event.bayesian_posterior,
-            "kill_chain_stage": event.kill_chain_stage,
-        }
+            spec = SCENARIO_CATALOG.get(event.scenario_id)
+            is_fp_context = (
+                (event.scenario_tag in ("benign_exception", "after_hours_access") and event.actor_profile_id == "PROF-BEN-01")
+                or (spec is not None and spec.is_false_positive)
+            )
+
+            if is_fp_context:
+                containment_status = "EXCEPTION_LOGGED"
+            elif is_hard_block and auto_restrict and event.risk_level == RiskLevel.CRITICAL:
+                human_gate = bool(getattr(getattr(state, "security_config", None), "human_approval", False))
+                if human_gate:
+                    containment_status = "PENDING_APPROVAL"
+                    actions.append(
+                        f"[HUMAN-GATE] Critical containment queued for human approval before restricting '{event.actor_name}'."
+                    )
+                elif employee and not employee.is_restricted:
+                    employee.is_restricted = True
+                    after_restricted = True
+                    actions.append(
+                        f"[SIM] Actor account '{event.actor_name}' marked as RESTRICTED "
+                        f"within the simulation environment."
+                    )
+            elif is_hard_block:
+                containment_status = "CONTAINED_SIMULATED"
+                actions.append(f"[HARD-BLOCK >60] Access blocked immediately (score {event.risk_score}/100 > 60).")
+            else:
+                containment_status = "MONITORED_SIMULATED"
+
+            summary_txt = _build_summary(event, actions)
+            event.decision = Decision.BLOCKED if is_hard_block else Decision.FLAGGED
+            after_state = {
+                "actor_id": event.actor_id,
+                "actor_name": event.actor_name,
+                "is_restricted": after_restricted,
+                "containment_status": containment_status,
+                "requires_permission_review": False,
+                "requires_human_approval": containment_status == "PENDING_APPROVAL",
+                "session_terminated": True if (is_hard_block and event.risk_level == RiskLevel.CRITICAL and not is_fp_context and containment_status != "PENDING_APPROVAL") else False,
+                "access_token_revoked": True if (event.is_contractor or "contractor" in event.scenario_tag.lower()) else False,
+                "bayesian_posterior": event.bayesian_posterior,
+                "kill_chain_stage": event.kill_chain_stage,
+            }
 
         incident = Incident(
             triggering_event_id=event.event_id,
@@ -185,7 +227,7 @@ class IncidentResponseAgent(BaseSentinelAgent):
             reasons=event.reasons.copy(),
             response_actions=actions,
             status="Open",
-            summary=_build_summary(event, actions),
+            summary=summary_txt,
             run_id=event.run_id,
             correlation_id=event.correlation_id,
             containment_status=containment_status,
@@ -196,10 +238,6 @@ class IncidentResponseAgent(BaseSentinelAgent):
         )
 
         state.add_incident(incident)
-
-        # Update the event decision to show it is blocked
-        event.decision = Decision.BLOCKED
-
         return incident
 
     @staticmethod
@@ -243,6 +281,7 @@ class IncidentResponseAgent(BaseSentinelAgent):
         for incident in state.incidents:
             if incident.incident_id == incident_id:
                 incident.status = "Resolved"
+                state.update_incident(incident)
                 return True
         return False
 
@@ -283,11 +322,69 @@ class IncidentResponseAgent(BaseSentinelAgent):
                 inc.after_state["is_restricted"] = False
                 inc.after_state["containment_status"] = "DISMISSED_BENIGN"
                 inc.response_actions.append("[OPERATOR] Dismissed as verified false positive; restriction lifted.")
+            elif triage_action == "approve":
+                if emp:
+                    emp.is_restricted = True
+                inc.containment_status = "CONTAINED_SIMULATED"
+                inc.after_state["is_restricted"] = True
+                inc.after_state["containment_status"] = "CONTAINED_SIMULATED"
+                inc.after_state["requires_human_approval"] = False
+                inc.after_state["session_terminated"] = True
+                inc.response_actions.append(f"[HUMAN-APPROVED] Operator approved containment & locked {inc.actor_name}.")
+            elif triage_action == "reject":
+                if emp:
+                    emp.is_restricted = False
+                inc.containment_status = "REJECTED_OPERATOR"
+                inc.status = "Resolved"
+                inc.after_state["is_restricted"] = False
+                inc.after_state["containment_status"] = "REJECTED_OPERATOR"
+                inc.after_state["requires_human_approval"] = False
+                inc.response_actions.append("[HUMAN-REJECTED] Operator rejected containment; account remains active.")
+            elif triage_action == "permit":
+                if emp:
+                    emp.is_restricted = False
+                inc.containment_status = "PERMITTED_BY_OPERATOR"
+                inc.status = "Resolved"
+                inc.audit_verdict = "OPERATOR_PERMITTED"
+                inc.after_state["is_restricted"] = False
+                inc.after_state["containment_status"] = "PERMITTED_BY_OPERATOR"
+                inc.after_state["requires_permission_review"] = False
+                inc.response_actions.append(f"[OPERATOR-PERMIT] Operator permitted low-risk access for {inc.actor_name}.")
+                for ev in state.events:
+                    if ev.event_id == inc.triggering_event_id:
+                        ev.decision = Decision.ALLOWED
+                        ev.evidence["operator_permission"] = "PERMITTED"
+                        if state.db is not None:
+                            state.db.upsert_event(ev)
+                        break
+            elif triage_action == "deny":
+                inc.containment_status = "CONTAINED_SIMULATED"
+                inc.status = "Resolved"
+                inc.audit_verdict = "OPERATOR_KEPT_BLOCKED"
+                inc.after_state["containment_status"] = "CONTAINED_SIMULATED"
+                inc.after_state["requires_permission_review"] = False
+                inc.response_actions.append(f"[OPERATOR-DENY] Operator kept access blocked for {inc.actor_name}.")
+                for ev in state.events:
+                    if ev.event_id == inc.triggering_event_id:
+                        ev.decision = Decision.BLOCKED
+                        ev.evidence["operator_permission"] = "DENIED"
+                        if state.db is not None:
+                            state.db.upsert_event(ev)
+                        break
             elif triage_action == "resolve":
                 inc.status = "Resolved"
                 inc.response_actions.append("[OPERATOR] Incident resolved and archived.")
             else:
                 return False
+
+            if hasattr(state, "add_security_audit"):
+                state.add_security_audit(
+                    category="INCIDENT_TRIAGE",
+                    actor_or_agent="SOC Operator",
+                    action=f"{triage_action.upper()} ({inc.incident_id})",
+                    outcome=inc.containment_status,
+                    details=operator_note or f"Target actor: {inc.actor_name}",
+                )
 
             if operator_note:
                 inc.reviewer_notes = (
@@ -304,6 +401,7 @@ class IncidentResponseAgent(BaseSentinelAgent):
                 evidence_keys=["incident_id", "containment_status", "status"],
             )
             state.add_handoff(handoff)
+            state.update_incident(inc)
             return True
         return False
 
