@@ -1,6 +1,5 @@
 # SENTINEL — MULTI-AGENT AI "CORPORATE ESPIONAGE" & SECURITY SIMULATOR
 
-> **Institution:** Siddaganga Institute of Technology (SIT), Tumakuru · **Academic Year:** 2026–27  
 > *Lightweight, deterministic multi-agent cybersecurity simulation platform integrating scripted insider scenarios, explainable rule scoring, simulated incident response, multi-DBMS persistence, and reproducible evaluation.*
 
 ---
